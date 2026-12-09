@@ -186,7 +186,7 @@ dcModule('SalesView', function () {
 
   var cust = [], pk = { services: [], packages: [] }, chosen = null, rows = [];
   var custForm = { mode: 'create', id: null, fromOrder: false };
-  var custShowDeleted = false, custCacheDel = false;
+  var custShowDeleted = false, custCacheDel = false, aiOn = null;
   var fees = { free_km: 1, per_km: 5000, scope: 'shoe' };
 
   function isEditor() { return DC.isEditor(); }
@@ -466,6 +466,7 @@ dcModule('SalesView', function () {
     if (!r.ok) { handleErr(r, 'slNoMsg'); return; }
     pk = r.data.packages; cust = r.data.customers; fees = r.data.fees; sources = r.data.sources; partnerCfg = r.data.partner;
     $('slNoBody').classList.remove('hidden');
+    aiOn = !!r.data.ai;
     $('btnSlNoAi').classList.toggle('hidden', !r.data.ai);
     chosen = preset || null;
     $('slNoSearch').value = '';
@@ -709,7 +710,20 @@ dcModule('SalesView', function () {
   };
 
   // ================= ISI OTOMATIS DENGAN AI (khusus Owner) =================
-  $('btnSlNoAi').onclick = function () { $('slAiText').value = ''; $('slAiImg').value = ''; $('slAiMsg').textContent = ''; show('v-ai'); };
+  function openAi() {
+    $('slAiText').value = ''; $('slAiImg').value = ''; $('slAiMsg').textContent = '';
+    $('btnSlAiGo').disabled = aiOn === false;
+    if (aiOn === false) $('slAiMsg').textContent = 'Asisten AI belum aktif. Owner perlu mengisi GEMINI_KEY di Apps Script (Project Settings → Script Properties), lalu deploy versi baru.';
+    show('v-ai');
+  }
+  $('btnSlNoAi').onclick = openAi;
+  // Ikon ✨ mengambang (khusus Owner): dari halaman mana pun, buka form pesanan lalu dialog AI.
+  window.DC_AI = async function () {
+    if (!DC.isOwner()) return;
+    if (!$('v-ordnew').classList.contains('hidden') && aiOn !== null) { openAi(); return; }
+    await DC.openNewOrder(null);
+    if (!$('v-ordnew').classList.contains('hidden')) openAi();
+  };
   $('btnSlAiBack').onclick = function () { show('v-ordnew'); };
   function readImg(file) {
     return new Promise(function (resolve, reject) {

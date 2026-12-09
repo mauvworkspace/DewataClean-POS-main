@@ -49,6 +49,12 @@
   .brand { display:flex; align-items:center; gap:12px; background:#fff; border-bottom:4px solid var(--accent); border-radius:22px; box-shadow:0 4px 18px rgba(59,47,99,.08); padding:12px 16px; margin-bottom:16px; }
   .brand img { height:48px; width:auto; max-width:none; display:block; flex:none; order:-1; }
   .brand > div, .brand h1, .brand p { text-align:left; }
+  #dcAiFab { position:fixed; right:18px; bottom:20px; z-index:40; width:58px; height:58px; margin:0; padding:0; border-radius:50%; border:0; background:linear-gradient(135deg,#7c6bb3,#4b8df8); color:#fff; font-size:26px; line-height:1; box-shadow:0 8px 22px rgba(59,47,99,.42); cursor:pointer; display:flex; align-items:center; justify-content:center; transition:transform .18s ease, box-shadow .18s ease; }
+  #dcAiFab:hover { transform:translateY(-3px) scale(1.05); box-shadow:0 12px 28px rgba(59,47,99,.5); }
+  #dcAiFab:active { transform:scale(.94); }
+  #dcAiFab::after { content:''; position:absolute; inset:-6px; border-radius:50%; border:2px solid rgba(124,107,179,.45); animation:dcfab 2.4s ease-out infinite; pointer-events:none; }
+  @keyframes dcfab { 0% { transform:scale(.9); opacity:.9; } 100% { transform:scale(1.35); opacity:0; } }
+  @media (prefers-reduced-motion:reduce) { #dcAiFab::after { animation:none; } }
   .rolebadge { display:inline-block; font-size:11px; font-weight:800; letter-spacing:.08em; padding:2px 10px; border-radius:99px; margin-bottom:3px; background:var(--brand3); color:var(--brand); }
   .rolebadge.owner { background:#3b2f63; color:#fff; } .rolebadge.admin { background:#fbdc8a; color:#5a4300; } .rolebadge.cs { background:#DDF3E6; color:var(--ok); } .rolebadge.kurir { background:#FFE3D1; color:#a8460f; }
   .brand p { margin:2px 0 0; color:var(--muted); font-size:14px; }
@@ -122,6 +128,7 @@
 </style>
 </head>
 <body>
+<button id="dcAiFab" type="button" class="hidden" title="Isi pesanan dengan AI (Owner)" aria-label="Asisten AI">✨</button>
 <div class="wrap" id="dcWrap">
   <div class="topbar"><button id="dcBack" class="back hidden" type="button">&#8249; Kembali</button></div>
   <div class="brand"><img id="dcLogo" class="hidden" alt="Dewata Clean Laundry"><div><div id="roleBadge" class="rolebadge hidden"></div><h1 id="dcTitle">Dewata Clean Laundry</h1><p>Kasir laundry express 24 jam, Bali</p></div></div>
@@ -234,12 +241,14 @@
     b.classList.toggle('hidden', !on);
     if (on) { var r = u.role; b.className = 'rolebadge ' + r; b.textContent = r === 'owner' ? 'OWNER' : r === 'admin' ? 'ADMIN' : r === 'cs' ? 'CS' : r === 'kurir' ? 'KURIR' : String(r).toUpperCase(); }
   }
+  document.getElementById('dcAiFab').onclick = function () { if (window.DC_AI) window.DC_AI(); };
   var WIDE_VIEWS = ['v-ord', 'v-orddetail', 'v-cust', 'v-users', 'v-pkg', 'v-log', 'v-reqs'];
   function show(id) {
     paintRole();
     VIEWS.forEach(function (v) { $(v).classList.toggle('hidden', v !== id); });
     if (id === 'v-orddetail') $('v-ord').classList.remove('hidden');   // daftar tetap terlihat di belakang popup detail
     $('dcWrap').classList.toggle('wide', WIDE_VIEWS.indexOf(id) >= 0);
+    $('dcAiFab').classList.toggle('hidden', !(state.user && state.user.role === 'owner' && ['loading', 'v-login', 'v-change', 'v-ai'].indexOf(id) < 0));
     updateBack(id);
     $('clk').classList.toggle('hidden', id === 'v-login' || id === 'loading');
     if (window.DC_MODAL) window.DC_MODAL(id === 'v-orddetail'); else window.scrollTo(0, 0);
@@ -602,7 +611,7 @@
   })();
 
   // ---------- Pembaruan: tiap 30 menit dan saat kembali ke aplikasi, cek apakah ada versi baru ----------
-  var CLIENT_BUILD = '20261209-8';
+  var CLIENT_BUILD = '20261209-9';
   (function () {
     var lastChk = 0;
     async function chk() {
@@ -637,7 +646,7 @@
 // Memuat semua bagian aplikasi (views/*.html) paralel; tiap file di-cache per versi (?v=) jadi buka kedua kali instan.
 (function () {
   var MODS = ['SettingsView', 'SalesView', 'OrdersView', 'ReceiptView', 'ExportView', 'FeesView', 'LogoView'];
-  var V = window.DC_BUILD || '20261209-8';
+  var V = window.DC_BUILD || '20261209-9';
   function get(n) {
     return fetch('views/' + n + '.html?v=' + V).then(function (r) { if (!r.ok) throw new Error(n); return r.text(); }).catch(function () { (window.DC_MISSING = window.DC_MISSING || []).push(n); return ''; });
   }
