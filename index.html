@@ -627,14 +627,26 @@
   })();
 
   // ---------- Pembaruan: tiap 30 menit dan saat kembali ke aplikasi, cek apakah ada versi baru ----------
-  var CLIENT_BUILD = '20261209-10';
+  var CLIENT_BUILD = '20261209-11';
   (function () {
     var lastChk = 0;
     async function chk() {
       lastChk = Date.now();
       var r = await call('app.version', {}, { quiet: true });
       if (r && r.ok && r.data.build !== CLIENT_BUILD) {
-        $('nvb').onclick = function () { location.reload(); return false; };
+        var tried = ''; try { tried = sessionStorage.getItem('dcReloaded') || ''; } catch (e) {}
+        var again = tried === r.data.build;   // sudah dimuat ulang tapi file website masih lama
+        $('nv').querySelector('span').textContent = again
+          ? 'Server sudah versi ' + r.data.build + ', tetapi file website masih ' + CLIENT_BUILD + '. Upload index.html + folder views terbaru ke GitHub.'
+          : 'Versi baru aplikasi tersedia.';
+        $('nvb').href = '#';
+        $('nvb').onclick = async function () {
+          try { sessionStorage.setItem('dcReloaded', r.data.build); } catch (e) {}
+          try { var rg = await navigator.serviceWorker.getRegistrations(); await Promise.all(rg.map(function (x) { return x.unregister(); })); } catch (e) {}
+          try { var ks = await caches.keys(); await Promise.all(ks.map(function (k) { return caches.delete(k); })); } catch (e) {}
+          location.href = location.pathname + '?r=' + Date.now();
+          return false;
+        };
         $('nv').classList.remove('hidden');
       }
     }
@@ -662,7 +674,7 @@
 // Memuat semua bagian aplikasi (views/*.html) paralel; tiap file di-cache per versi (?v=) jadi buka kedua kali instan.
 (function () {
   var MODS = ['SettingsView', 'SalesView', 'OrdersView', 'ReceiptView', 'ExportView', 'FeesView', 'LogoView'];
-  var V = window.DC_BUILD || '20261209-10';
+  var V = window.DC_BUILD || '20261209-11';
   function get(n) {
     return fetch('views/' + n + '.html?v=' + V).then(function (r) { if (!r.ok) throw new Error(n); return r.text(); }).catch(function () { (window.DC_MISSING = window.DC_MISSING || []).push(n); return ''; });
   }

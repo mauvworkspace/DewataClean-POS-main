@@ -3,6 +3,10 @@
   .sc { background:var(--brand3); border-radius:18px; padding:14px; }
   .sc.hl { background:var(--brand2); }
   .sc.hl .l, .sc.hl .v, .sc.hl .s { color:#fff; }
+  .sc.warn { background:#FFF0D9; box-shadow:inset 5px 0 0 #E8890C; }
+  .sc.warn .l, .sc.warn .s { color:#8A5410; }
+  .sc.warn .v { color:#C25E00; }
+  .sc.warn.sel { outline:3px solid #E8890C; }
   .sc .l { font-size:12px; color:var(--muted); }
   .sc .v { font-size:19px; font-weight:700; color:var(--brand); margin-top:2px; }
   .sc .s { font-size:12px; color:var(--muted); margin-top:2px; }
@@ -381,7 +385,7 @@ dcModule('OrdersView', function () {
     if (!(same && s.selected_from === today) && rng.mode !== 'all') box.appendChild(card('Pemasukan hari ini', rp(s.today)));
     if (s.month !== null && s.month !== undefined) box.appendChild(card('Pemasukan bulan ini', rp(s.month)));
     var ub = card('Belum dibayar', rp(s.unpaid_total), s.unpaid_count + ' pesanan (ketuk untuk menyaring)');
-    ub.classList.add('clk'); if (pmFilter === 'unpaid') ub.classList.add('sel');
+    ub.classList.add('clk', 'warn'); if (pmFilter === 'unpaid') ub.classList.add('sel');
     ub.onclick = function () { pmFilter = pmFilter === 'unpaid' ? '' : 'unpaid'; page = 0; renderCards(s); renderList(); };
     box.appendChild(ub);
     box.classList.remove('hidden');
