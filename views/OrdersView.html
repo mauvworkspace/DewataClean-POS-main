@@ -43,6 +43,7 @@
   .rdy.soon { color:#C77700; }
   @keyframes odp { 50% { opacity:.45; } }
   button.fin { background:#1E8E3E; color:#fff; margin-top:6px; padding:8px 14px; font-size:14px; }
+  button.fin.lunasi { background:#E8890C; }
   .rcimg { max-width:100%; border-radius:8px; border:1px solid var(--line); }
 
   .rdy.soon { color:#C77700; }
@@ -563,10 +564,11 @@ dcModule('OrdersView', function () {
       if (o.status !== 'Dibatalkan') right.appendChild(DC.payPill(o.payment_status, o.payment_method, o.payment_split));
       else if (o.payment_status === 'lunas') right.appendChild(mk('span', 'pill', o.refund_total > 0 ? 'Refund ' + rp(o.refund_total) : 'Lunas, tanpa refund'));
       top.appendChild(left); top.appendChild(right); row.appendChild(top);
-      var finOk = o.is_partner || o.payment_status === 'lunas';
-      if (DC.isEditor() && o.weighed && finOk && ['Siap Diambil', 'Siap Diantar', 'Sedang Diantar'].indexOf(o.status) >= 0 && filter !== 'deleted') {
-        var fb = mk('button', 'fin', 'Selesai'); fb.type = 'button';
-        fb.onclick = function (ev) { ev.stopPropagation(); quickFinish(o); };
+      if (DC.isEditor() && o.weighed && ['Siap Diambil', 'Siap Diantar', 'Sedang Diantar'].indexOf(o.status) >= 0 && filter !== 'deleted') {
+        // Prosedur: tidak ada yang boleh menyelesaikan pesanan sebelum lunas (semua peran, termasuk partner).
+        var paidOk = o.payment_status === 'lunas';
+        var fb = mk('button', paidOk ? 'fin' : 'fin lunasi', paidOk ? 'Selesai' : 'Lunasi'); fb.type = 'button';
+        fb.onclick = function (ev) { ev.stopPropagation(); if (paidOk) quickFinish(o); else DC.openDetail(o.order_id); };
         right.appendChild(fb);
       }
       row.onclick = function () { DC.openDetail(o.order_id); };
@@ -1136,7 +1138,7 @@ dcModule('OrdersView', function () {
     }
 
     var inReady = o.status === 'Siap Diambil' || o.status === 'Siap Diantar' || o.status === 'Sedang Diantar';
-    if (inReady && !(o.weighed && (paid || o.partner_property))) box.appendChild(mk('div', 'muted', 'Status Selesai tersedia setelah pesanan ditimbang' + (o.partner_property ? '.' : ' dan lunas.')));
+    if (inReady && !(o.weighed && paid)) box.appendChild(mk('div', 'muted', 'Status Selesai tersedia setelah pesanan ditimbang dan lunas.' + (o.weighed ? ' Klik "Tandai Lunas" di bagian Pembayaran.' : '')));
     if (d.can_cancel) {
       var cc = mk('div', 'ctl');
       cc.appendChild(smallBtn('Batalkan Pesanan', function () { askCancel(d, paid); }, 'dng'));
