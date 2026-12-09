@@ -75,6 +75,7 @@
   button.danger { background:var(--danger); color:#fff; box-shadow:none; }
   button.is-busy::after { content:''; display:inline-block; width:14px; height:14px; margin-left:10px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:dcspin .7s linear infinite; vertical-align:-2px; }
   @keyframes dcspin { to { transform:rotate(360deg); } }
+  .topbar.empty { position:static; min-height:0; height:12px; padding:0; margin:0 0 4px; }
   .topbar { position:sticky; top:0; z-index:5; background:var(--bg); margin:-12px 0 8px; padding:10px 0 6px; min-height:48px; }
   button.back { width:auto; margin:0; padding:9px 18px 9px 14px; font-size:15px; font-weight:600; color:var(--brand); background:#fff; border:1.5px solid var(--line2); box-shadow:0 2px 6px rgba(57,48,99,.08); }
   .msg { margin-top:14px; font-size:14px; color:var(--danger); min-height:18px; }
@@ -132,7 +133,7 @@
 <body>
 <button id="dcAiFab" type="button" class="hidden" title="Isi pesanan dengan AI (Owner)" aria-label="Asisten AI">✨</button>
 <div class="wrap" id="dcWrap">
-  <div class="topbar"><button id="dcBack" class="back hidden" type="button">&#8249; Kembali</button></div>
+  <div class="topbar empty"><button id="dcBack" class="back hidden" type="button">&#8249; Kembali</button></div>
   <div class="brand"><img id="dcLogo" class="hidden" alt="Dewata Clean Laundry"><div><div id="roleBadge" class="rolebadge hidden"></div><h1 id="dcTitle">Dewata Clean Laundry</h1><p>Kasir laundry express 24 jam, Bali</p></div></div>
   <div id="dcBanner" class="banner hidden"></div>
 
@@ -303,6 +304,7 @@
     }
     backTarget = t;
     document.getElementById('dcBack').classList.toggle('hidden', !t);
+    document.querySelector('.topbar').classList.toggle('empty', !t);
   }
   document.getElementById('dcBack').onclick = function () {
     if (backTarget === 'main') goMain();
@@ -670,7 +672,7 @@
   })();
 
   // ---------- Pembaruan: tiap 30 menit dan saat kembali ke aplikasi, cek apakah ada versi baru ----------
-  var CLIENT_BUILD = '20261209-25';
+  var CLIENT_BUILD = '20261209-26';
   (function () {
     var lastChk = 0;
     async function chk() {
@@ -720,7 +722,7 @@
 // Memuat semua bagian aplikasi (views/*.html) paralel; tiap file di-cache per versi (?v=) jadi buka kedua kali instan.
 (function () {
   var MODS = ['SettingsView', 'SalesView', 'OrdersView', 'ReceiptView', 'ExportView', 'FeesView', 'LogoView'];
-  var V = window.DC_BUILD || '20261209-25';
+  var V = window.DC_BUILD || '20261209-26';
   function get(n) {
     return fetch('views/' + n + '.html?v=' + V).then(function (r) { if (!r.ok) throw new Error(n); return r.text(); }).catch(function () { (window.DC_MISSING = window.DC_MISSING || []).push(n); return ''; });
   }
