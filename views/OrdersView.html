@@ -537,6 +537,12 @@ dcModule('OrdersView', function () {
       var codeEl = mk('strong', 'ocode', o.order_code + (o.partner_label ? ' · ' + o.partner_label : '')); head.appendChild(codeEl);
       if (o.is_partner) codeEl.appendChild(mk('span', 'chip-pt', '🏢 Partner'));
       left.appendChild(mk('div', 'tcust', '👤 ' + o.customer_name));
+      var waD = digits(o.whatsapp);
+      if (waD) {
+        var wb = mk('button', 'wacopy', '📞 ' + o.whatsapp); wb.type = 'button'; wb.title = 'Ketuk untuk menyalin nomor';
+        wb.onclick = function (ev) { ev.stopPropagation(); DC.copyText(waD, 'Nomor Ter-copy'); };
+        var ww = mk('div'); ww.appendChild(wb); left.appendChild(ww);
+      }
       if (o.items_summary) {
         var il = mk('div', 'tline');
         if (o.is_partner && o.bag_count) { il.appendChild(mk('span', 't-bag', '🧺 ' + o.bag_count + ' kantong')); il.appendChild(document.createTextNode(' ')); }

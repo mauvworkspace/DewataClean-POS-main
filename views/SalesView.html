@@ -4,6 +4,15 @@
   .aiprev { margin:8px 0; } .aiprev img { max-width:100%; max-height:260px; border-radius:12px; border:1px solid var(--line,#ddd); display:block; margin-bottom:6px; }
 
   .clk { cursor:pointer; }
+  #v-ordnew .bub { background:#fff; border:1px solid var(--line); border-left:5px solid var(--brand); border-radius:18px; padding:12px 14px 14px; margin-top:14px; box-shadow:0 2px 10px rgba(43,33,80,.07); }
+  #v-ordnew .bub > .bt { font-weight:800; font-size:14px; color:var(--brand); margin:0 0 2px; letter-spacing:.2px; }
+  #v-ordnew .bub.pt { border-left-color:#0f766e; } #v-ordnew .bub.pt > .bt { color:#0f766e; }
+  #v-ordnew .bub.tot { border-left-color:#2b2150; display:block; }
+  #v-ordnew .bub.tot > .bt { color:#2b2150; }
+  .ptcard { background:var(--brand3); border-radius:12px; padding:10px 12px; margin-top:8px; display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+  .ptcard .pn { font-weight:800; font-size:16px; color:#2b2150; }
+  .ptcard .wacopy { background:none; border:0; padding:2px 0; margin:0; font:inherit; font-weight:700; color:var(--brand); cursor:pointer; text-align:left; width:auto; box-shadow:none; }
+  .ptcard .miss { color:#a32a1d; font-size:13px; }
   .chip { display:flex; justify-content:space-between; align-items:center; gap:8px; background:var(--brand3); border-radius:10px; padding:10px 12px; margin-top:6px; }
   .chip button.sm { background:#fff; }
   .irow { border:1px solid var(--line); border-radius:12px; padding:10px; margin-top:10px; }
@@ -74,15 +83,22 @@
         <button type="button" data-mode="partner" aria-pressed="false">Partner</button>
       </div>
 
-      <label id="slNoCustL">Pelanggan</label>
-      <div id="slNoChosen" class="chip hidden"></div>
-      <div id="slNoFind">
-        <input id="slNoSearch" type="text" placeholder="Cari nama atau nomor WhatsApp">
-        <div id="slNoResults"></div>
-        <button id="btnSlNoNewCust" class="ghost">+ Pelanggan baru</button>
+      <div class="bub" id="slBubWho">
+        <div class="bt" id="slBubWhoT">👤 Pelanggan</div>
+        <div id="slCustBox">
+          <div id="slNoChosen" class="chip hidden"></div>
+          <div id="slNoFind">
+            <input id="slNoSearch" type="text" placeholder="Cari nama atau nomor WhatsApp">
+            <div id="slNoResults"></div>
+            <button id="btnSlNoNewCust" class="ghost">+ Pelanggan baru</button>
+          </div>
+        </div>
+        <div id="slPtCard" class="ptcard hidden"></div>
       </div>
 
       <div id="slNoCust">
+       <div class="bub">
+        <div class="bt">🧺 Layanan &amp; item</div>
         <label for="slNoFul">Metode layanan</label>
         <select id="slNoFul">
           <option value="pickup_delivery">Pickup &amp; Delivery (kurir jemput dan antar)</option>
@@ -92,8 +108,10 @@
         <label>Item</label>
         <div id="slNoItems"></div>
         <button id="btnSlNoAddItem" class="ghost">+ Tambah item</button>
+       </div>
 
-        <div id="slNoPickWrap">
+        <div id="slNoPickWrap" class="bub">
+          <div class="bt">🚚 Jadwal &amp; lokasi</div>
           <label>Jadwal pickup: tanggal, jam, menit</label>
           <div id="slNoPickBox"></div>
           <label>Jadwal delivery</label>
@@ -113,11 +131,15 @@
           <input id="slNoMap" type="url" maxlength="300" placeholder="https://maps.app.goo.gl/...">
         </div>
 
-        <label for="slNoSrc">Asal pelanggan (wajib)</label>
-        <select id="slNoSrc"></select>
+        <div class="bub">
+          <div class="bt">📣 Asal pelanggan</div>
+          <label for="slNoSrc">Asal pelanggan (wajib)</label>
+          <select id="slNoSrc"></select>
+        </div>
       </div>
 
-      <div id="slNoPart" class="hidden">
+      <div id="slNoPart" class="hidden bub pt">
+        <div class="bt">🧺 Detail order partner</div>
         <label for="slPtProp">Properti partner</label>
         <select id="slPtProp"></select>
         <div class="muted" id="slPtHint" style="margin-top:6px"></div>
@@ -133,17 +155,21 @@
         <div class="muted" id="slPtInfo" style="margin-top:6px"></div>
       </div>
 
-      <label for="slNoExtra">Biaya tambahan (Rp)</label>
-      <input id="slNoExtra" type="text" inputmode="numeric" placeholder="0">
-      <label for="slNoNotes">Catatan pesanan (opsional)</label>
-      <input id="slNoNotes" type="text" maxlength="300">
+      <div class="bub">
+        <div class="bt">📝 Biaya &amp; catatan</div>
+        <label for="slNoExtra">Biaya tambahan (Rp)</label>
+        <input id="slNoExtra" type="text" inputmode="numeric" placeholder="0">
+        <label for="slNoNotes">Catatan pesanan (opsional)</label>
+        <input id="slNoNotes" type="text" maxlength="300">
+      </div>
 
-      <div style="margin-top:16px">
+      <div class="bub" style="border-left-color:#2b2150">
+        <div class="bt" style="color:#2b2150">💰 Ringkasan</div>
         <div class="tot"><span>Subtotal (sementara)</span><span id="slNoSub">Rp 0</span></div>
         <div class="tot hidden" id="slNoFeeRow"><span id="slNoFeeL">Biaya antar</span><span id="slNoFee">Rp 0</span></div>
         <div class="tot big"><span>Total (sementara)</span><span id="slNoTotal">Rp 0</span></div>
+        <div class="muted" style="margin-top:6px">Harga paket kiloan di atas adalah harga sementara. Pesanan wajib ditimbang dulu di outlet agar harga final (dibulatkan ke atas per kg; partner per 0,5 kg), baru bisa dilunasi atau diselesaikan. Diskon diisi saat menimbang. Pembayaran tanpa DP.</div>
       </div>
-      <div class="muted">Harga paket kiloan di atas adalah harga sementara. Pesanan wajib ditimbang dulu di outlet agar harga final (dibulatkan ke atas per kg; partner per 0,5 kg), baru bisa dilunasi atau diselesaikan. Diskon diisi saat menimbang. Pembayaran tanpa DP.</div>
 
       <button id="btnSlNoSave">Simpan pesanan</button>
       <button id="btnSlNoBack" class="ghost">Batal</button>
@@ -231,7 +257,7 @@ dcModule('SalesView', function () {
   };
   var digits = DC.digits, rp = DC.rp, dur = DC.dur, parseQty = DC.parseQty;
 
-  var cust = [], pk = { services: [], packages: [] }, chosen = null, rows = [];
+  var cust = [], pk = { services: [], packages: [] }, chosen = null, rows = [], partnerCust = null;
   var custForm = { mode: 'create', id: null, fromOrder: false };
   var custShowDeleted = false, custCacheDel = false, aiOn = null, aiDone = false;
   var fees = { free_km: 1, per_km: 5000, scope: 'shoe' };
@@ -451,8 +477,9 @@ dcModule('SalesView', function () {
   $('slCustSearch').oninput = renderCust;
   $('btnSlCustAdd').onclick = function () { openCustForm('create', null, false); };
 
-  function openCustForm(mode, c, fromOrder) {
-    custForm = { mode: mode, id: c ? c.customer_id : null, fromOrder: !!fromOrder };
+  function openCustForm(mode, c, fromOrder, isPartner) {
+    custForm = { mode: mode, id: c ? c.customer_id : null, fromOrder: !!fromOrder, partner: !!isPartner };
+    $('slCfName').readOnly = !!isPartner;
     $('slCfTitle').textContent = mode === 'create' ? 'Pelanggan baru' : 'Edit pelanggan';
     $('slCfName').value = c ? c.full_name : '';
     $('slCfWa').value = c ? c.whatsapp : '';
@@ -475,7 +502,8 @@ dcModule('SalesView', function () {
     else { payload.customer_id = custForm.id; r = await call('customers.update', payload); }
     busy(b, false, 'Simpan');
     if (!r.ok) { handleErr(r, 'slCfMsg'); return; }
-    if (custForm.fromOrder) {
+    if (custForm.partner) { partnerCust = r.data; renderPartnerCard(); show('v-ordnew'); }
+    else if (custForm.fromOrder) {
       if (custForm.mode === 'create') cust.push(r.data);
       else cust = cust.map(function (c) { return c.customer_id === r.data.customer_id ? r.data : c; });
       chosen = r.data; renderChosen(); show('v-ordnew');
@@ -511,7 +539,7 @@ dcModule('SalesView', function () {
     var r = await call('orders.formData');
     $('slNoLoad').textContent = '';
     if (!r.ok) { handleErr(r, 'slNoMsg'); return; }
-    pk = r.data.packages; cust = r.data.customers; fees = r.data.fees; sources = r.data.sources; partnerCfg = r.data.partner;
+    partnerCust = r.data.partner_customer || null; pk = r.data.packages; cust = r.data.customers; fees = r.data.fees; sources = r.data.sources; partnerCfg = r.data.partner;
     $('slNoBody').classList.remove('hidden');
     aiOn = !!r.data.ai; aiDone = false; aiLock(); $('slAiText').value = ''; $('slAiImg').value = ''; aiShow(null);
     $('btnSlNoAi').classList.toggle('hidden', !r.data.ai);
@@ -541,7 +569,11 @@ dcModule('SalesView', function () {
     [].forEach.call($('slNoMode').querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.mode === m)); });
     $('slNoCust').classList.toggle('hidden', m !== 'customer');
     $('slNoPart').classList.toggle('hidden', m !== 'partner');
-    if (m === 'partner') onPropChange();
+    $('slCustBox').classList.toggle('hidden', m === 'partner');
+    $('slPtCard').classList.toggle('hidden', m !== 'partner');
+    $('slBubWhoT').textContent = m === 'partner' ? '🏢 Partner' : '👤 Pelanggan';
+    $('slBubWho').classList.toggle('pt', m === 'partner');
+    if (m === 'partner') { renderPartnerCard(); onPropChange(); }
     recalc();
   }
   [].forEach.call($('slNoMode').querySelectorAll('button'), function (b) { b.onclick = function () { setMode(b.dataset.mode); }; });
@@ -553,6 +585,23 @@ dcModule('SalesView', function () {
   }
   $('slPtProp').onchange = function () { onPropChange(); recalc(); };
   ['slPtBags', 'slPtPrice'].forEach(function (id) { $(id).oninput = function () { recalc(); }; });
+
+  function renderPartnerCard() {
+    var box = $('slPtCard'); box.textContent = '';
+    if (!partnerCust) { box.appendChild(mk('div', 'miss', 'Data partner belum termuat. Muat ulang halaman.')); return; }
+    var left = mk('div');
+    left.appendChild(mk('div', 'pn', partnerCust.full_name));
+    var wa = digits(partnerCust.whatsapp);
+    if (wa) {
+      var a = mk('button', 'wacopy', '📞 ' + partnerCust.whatsapp); a.type = 'button'; a.title = 'Ketuk untuk menyalin nomor';
+      a.onclick = function () { DC.copyText(wa, 'Nomor Ter-copy'); };
+      var w = mk('div'); w.appendChild(a); left.appendChild(w);
+    } else left.appendChild(mk('div', 'miss', '📞 Nomor WhatsApp belum diisi'));
+    left.appendChild(mk('div', partnerCust.address ? 'muted' : 'miss', '📍 ' + (partnerCust.address || 'Alamat belum diisi')));
+    var acts = mk('div', 'acts'); acts.style.marginTop = '0';
+    acts.appendChild(smallBtn('Edit', function () { openCustForm('edit', partnerCust, true, true); }));
+    box.appendChild(left); box.appendChild(acts);
+  }
 
   function renderChosen() {
     var box = $('slNoChosen'); box.textContent = '';
@@ -708,7 +757,7 @@ dcModule('SalesView', function () {
   function clearFail() { $('slNoMsg').textContent = ''; $('slNoMsg').classList.remove('errbox'); [].forEach.call(document.querySelectorAll('#v-ordnew .bad'), function (x) { x.classList.remove('bad'); }); }
   $('btnSlNoSave').onclick = async function () {
     var b = this; clearFail();
-    if (!chosen) { fail('Pelanggan belum dipilih. Pilih atau tambah pelanggan di bagian atas form.', $('slNoSearch')); return; }
+    if (orderMode !== 'partner' && !chosen) { fail('Pelanggan belum dipilih. Pilih atau tambah pelanggan di bagian atas form.', $('slNoSearch')); return; }
     var extra = Number(digits($('slNoExtra').value) || 0), payload;
     if (orderMode === 'partner') {
       var pp = partnerPkg();
@@ -718,7 +767,7 @@ dcModule('SalesView', function () {
       if (cfg.room && !room) { fail('Nomor kamar belum diisi (dipakai untuk label kantong).', $('slPtRoom')); return; }
       if (!(bags >= 1 && bags <= 200)) { fail('Jumlah kantong belum benar. Isi angka 1 sampai 200.', $('slPtBags')); return; }
       payload = {
-        customer_id: chosen.customer_id, partner: { property: prop, room: room, bags: bags },
+        partner: { property: prop, room: room, bags: bags },
         items: [{ package_id: pp.package_id }],
         location: $('slPtLoc').value.trim(), extra_fee: extra, notes: $('slNoNotes').value
       };
