@@ -1,4 +1,10 @@
 <style>
+  .cname { font-size:22px; font-weight:800; line-height:1.25; display:block; margin:2px 0; }
+  .wacopy { background:none; border:0; padding:2px 0; margin:0; font:inherit; font-weight:700; color:var(--brand); cursor:pointer; text-align:left; width:auto; box-shadow:none; }
+  .wacopy:hover { opacity:.75; } .wacopy:active { transform:scale(.97); }
+  #dcToast { position:fixed; left:50%; bottom:88px; transform:translate(-50%, 14px); background:#2f2750; color:#fff; padding:10px 18px; border-radius:999px; font-weight:700; font-size:14px; box-shadow:0 8px 22px rgba(47,39,80,.4); opacity:0; pointer-events:none; transition:opacity .2s ease, transform .2s ease; z-index:200; }
+  #dcToast.show { opacity:1; transform:translate(-50%, 0); }
+
   .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px; }
   .sc { background:var(--brand3); border-radius:18px; padding:14px; }
   .sc.hl { background:var(--brand2); }
@@ -207,6 +213,23 @@
 <script>
 dcModule('OrdersView', function () {
   var DC = window.DC;
+  // Salin teks ke papan klip dan tampilkan pemberitahuan singkat.
+  DC.toast = function (msg) {
+    var t = document.getElementById('dcToast');
+    if (!t) { t = document.createElement('div'); t.id = 'dcToast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(DC._tt); DC._tt = setTimeout(function () { t.classList.remove('show'); }, 1800);
+  };
+  DC.copyText = function (text, msg) {
+    function ok() { DC.toast(msg || 'Ter-copy'); }
+    function old() {
+      var ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy') ? ok() : DC.toast('Gagal menyalin'); } catch (e) { DC.toast('Gagal menyalin'); }
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, old); else old();
+  };
   if (!DC || !DC.rp) throw new Error('SalesView harus termuat lebih dulu');
   document.querySelector('.wrap').appendChild(document.getElementById('tpl-orders').content.cloneNode(true));
   ['v-ord', 'v-orddetail', 'v-weigh', 'v-ordedit', 'v-reqs', 'v-log', 'v-reason'].forEach(function (v) { VIEWS.push(v); });
@@ -834,11 +857,12 @@ dcModule('OrdersView', function () {
 
     var cRow = mk('div', 'hrow');
     cRow.appendChild(mk('div', 'muted', 'Pelanggan'));
-    cRow.appendChild(mk('strong', '', d.customer.full_name));
+    cRow.appendChild(mk('strong', 'cname', d.customer.full_name));
     var wa = digits(d.customer.whatsapp);
     if (wa) {
-      var a = mk('a', 'wa', ' ' + d.customer.whatsapp + ' (chat WhatsApp)');
-      a.href = 'https://wa.me/' + wa; a.target = '_blank'; a.rel = 'noopener';
+      var a = mk('button', 'wacopy', '📋 ' + d.customer.whatsapp);
+      a.type = 'button'; a.title = 'Ketuk untuk menyalin nomor';
+      a.onclick = function () { DC.copyText(wa, 'Nomor Ter-copy'); };
       var w = mk('div'); w.appendChild(a); cRow.appendChild(w);
     }
     if (d.customer.address) cRow.appendChild(mk('div', 'muted', d.customer.address));

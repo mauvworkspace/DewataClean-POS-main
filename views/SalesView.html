@@ -432,8 +432,8 @@ dcModule('SalesView', function () {
       title: 'Hapus pelanggan', danger: true,
       text: 'Pelanggan ' + c.full_name + ' disembunyikan dari daftar dan pencarian. Pesanan lamanya tetap tersimpan lengkap dengan nama ini. Nomor WhatsApp-nya bisa dipakai lagi untuk pelanggan baru, dan datanya bisa dipulihkan lewat filter "Dihapus".' +
         (c.open_orders > 0 ? ' PERHATIAN: masih ada ' + c.open_orders + ' pesanan berjalan atas nama pelanggan ini.' : ''),
-      needReason: true, label: 'Alasan penghapusan', go: 'Hapus pelanggan',
-      run: function (reason) { return call('customers.delete', { customer_id: c.customer_id, reason: reason }); },
+      needReason: false, go: 'Hapus pelanggan',
+      run: function () { return call('customers.delete', { customer_id: c.customer_id }); },
       done: function () { cust = (cust || []).filter(function (x) { return x.customer_id !== c.customer_id; }); DC.openCust('Pelanggan ' + c.full_name + ' dihapus.', 'nofetch'); },
       back: function () { DC.openCust(); }
     });
