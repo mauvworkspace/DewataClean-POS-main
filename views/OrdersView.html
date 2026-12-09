@@ -8,7 +8,17 @@
   .sc .s { font-size:12px; color:var(--muted); margin-top:2px; }
   .fgrid { display:grid; grid-template-columns:1fr 160px; gap:8px; }
   button.sm.dng { background:#F5DEDA; color:var(--danger); }
-  .odrow { cursor:pointer; }
+  .odrow { cursor:pointer; position:relative; margin-top:18px; border-left:6px solid #e3a62b; box-shadow:0 6px 18px #3b2f6322; }
+  .odrow.oc-done { border-left-color:#1B7F4B; }
+  .odrow.oc-soon { border-left-color:#e8590c; }
+  .odrow.oc-late { border-left-color:#c0392b; }
+  .odrow.oc-canc { border-left-color:#9a93b4; opacity:.8; }
+  .odrow.oc-pt { background:#F5F2FB; border-color:#e6dff4; }
+  .odrow.oc-pt:hover { background:#EFEAF9; }
+  .odrow > .sn { position:absolute; left:-12px; top:-11px; box-sizing:border-box; min-width:26px; padding:2px 8px; border-radius:99px; background:var(--brand2); color:#fff; font-size:12px; font-weight:800; text-align:center; box-shadow:0 2px 6px #3b2f6355; }
+  .odrow.oc-done > .sn { background:#1B7F4B; } .odrow.oc-late > .sn { background:#c0392b; } .odrow.oc-soon > .sn { background:#e8590c; }
+  .chip-pt { display:inline-block; background:#E4DAF7; color:#5b3fa0; padding:1px 9px; border-radius:99px; font-size:12px; font-weight:800; margin-left:6px; }
+  .chip-late { display:inline-block; background:#c0392b; color:#fff; padding:1px 9px; border-radius:99px; font-size:12px; font-weight:800; }
   .odrow:hover { background:#FBF9FE; }
   .ctl { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
   .reptxt { width:100%; margin-top:10px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:14px; padding:12px; border:1px solid var(--line2); border-radius:10px; resize:vertical; color:var(--text); background:#fff; }
@@ -429,11 +439,14 @@ dcModule('OrdersView', function () {
     if (!rows.length) { box.appendChild(mk('p', 'muted', filter === 'deleted' ? 'Tidak ada pesanan yang dihapus.' : 'Tidak ada pesanan yang cocok.')); pg.classList.add('hidden'); deadlineAlert(); return; }
     var pages = Math.ceil(rows.length / PER);
     if (page >= pages) page = pages - 1;
-    rows.slice(page * PER, page * PER + PER).forEach(function (o) {
+    rows.slice(page * PER, page * PER + PER).forEach(function (o, ix) {
       var row = mk('div', 'urow odrow');
+      row.appendChild(mk('span', 'sn', String(page * PER + ix + 1)));
+      if (o.is_partner) row.classList.add('oc-pt');
       var top = mk('div', 'utop');
       var left = mk('div');
-      left.appendChild(mk('strong', '', o.order_code + (o.partner_label ? ' · ' + o.partner_label : '')));
+      var codeEl = mk('strong', '', o.order_code + (o.partner_label ? ' · ' + o.partner_label : '')); left.appendChild(codeEl);
+      if (o.is_partner) codeEl.appendChild(mk('span', 'chip-pt', '🏢 Partner'));
       left.appendChild(mk('div', 'tcust', '👤 ' + o.customer_name));
       if (o.items_summary) {
         var il = mk('div', 'tline');
@@ -453,7 +466,8 @@ dcModule('OrdersView', function () {
       left.appendChild(dl);
       if (o.pickup_scheduled_at && o.fulfillment === 'pickup_delivery') left.appendChild(mk('div', 'tline t-pickup', '🚚 Pickup: ' + fdate(o.pickup_scheduled_at)));
       var ri = readyInfo(o);
-      if (ri) left.appendChild(mk('div', 'rdy ' + ri.cls, ri.txt));
+      row.classList.add(o.status === 'Selesai' ? 'oc-done' : o.status === 'Dibatalkan' ? 'oc-canc' : ri && ri.cls === 'late' ? 'oc-late' : ri && ri.cls === 'soon' ? 'oc-soon' : 'oc-wait');
+      if (ri) left.appendChild(ri.cls === 'late' ? mk('div', 'rdy late', '⚠ ' + ri.txt) : mk('div', 'rdy ' + ri.cls, ri.txt));
       if (!o.weighed && o.status !== 'Dibatalkan') left.appendChild(mk('span', 'chipw', 'BELUM DITIMBANG'));
       if (o.pending_kind) left.appendChild(mk('div', 'muted', '⏳ Menunggu izin Owner (' + (o.pending_kind === 'weigh' ? 'timbangan' : 'metode bayar') + ')'));
       if (o.extra_notes) left.appendChild(mk('div', 'tline t-note', '📝 ' + o.extra_notes));
