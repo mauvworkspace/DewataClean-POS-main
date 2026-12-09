@@ -70,6 +70,9 @@
   button.fin.lunasi { background:#E8890C; }
   .recvbar { margin-top:12px; padding-top:12px; border-top:1px solid var(--line); }
   .recvbar button { width:100%; background:var(--brand2); color:#fff; border:0; border-radius:12px; padding:12px; font-weight:800; font-size:15px; }
+  .weighbar { margin-top:12px; padding-top:12px; border-top:1px solid var(--line); }
+  .weighbar button { width:100%; background:var(--brand); color:#fff; border:0; border-radius:12px; padding:12px; font-weight:800; font-size:15px; }
+  .weighbar button:disabled { opacity:.6; }
   .recvbar button.arm { background:#E8890C; }
   .recvbar button:disabled { opacity:.6; }
   .recvnote { display:inline-block; margin-top:6px; background:#FFF1C9; color:#8a5a00; font-weight:700; font-size:12px; padding:3px 10px; border-radius:99px; }
@@ -575,6 +578,20 @@ dcModule('OrdersView', function () {
   }
 
   // Terima di Outlet langsung dari kartu: kartu diperbarui di tempat, posisi gulir tetap.
+  // Tombol Timbang di kartu: ambil detail pesanan (pakai cache kalau masih segar), lalu buka layar timbang.
+  var wgFromList = false;
+  async function quickWeigh(o, btn) {
+    var id = o.order_id, c = detCache[id], d = c && Date.now() - c.t < 20000 ? c.data : null;
+    if (!d) {
+      btn.disabled = true; btn.textContent = 'Membuka…';
+      var r = await call('orders.get', { order_id: id }, { quiet: true });
+      btn.disabled = false; btn.textContent = '⚖️ Timbang sekarang';
+      if (!r || !r.ok) { DC.toast((r && r.error && r.error.message) || 'Gagal membuka data pesanan.'); return; }
+      d = r.data; detCache[id] = { t: Date.now(), data: d };
+    }
+    cur = d; detOpenId = id; DC.currentCode = d.order.order_code;
+    wgFromList = true; openWeigh(d);
+  }
   async function quickReceive(o, btn) {
     busy(btn, true, 'Memproses...');
     var y = window.scrollY || window.pageYOffset || 0;
@@ -714,6 +731,11 @@ dcModule('OrdersView', function () {
           clearTimeout(tm); quickReceive(o, rbtn);
         };
         rb.appendChild(rbtn); row.appendChild(rb);
+      }
+      if (DC.isEditor() && needWeigh(o) && filter !== 'deleted') {
+        var wbar = mk('div', 'weighbar'), wbtn = mk('button', '', '⚖️ Timbang sekarang'); wbtn.type = 'button';
+        wbtn.onclick = function (ev) { ev.stopPropagation(); quickWeigh(o, wbtn); };
+        wbar.appendChild(wbtn); row.appendChild(wbar);
       }
       row.onclick = function () { DC.openDetail(o.order_id); };
       row.onmouseenter = function () { prefetchDetail(o.order_id); }; row.ontouchstart = function () { prefetchDetail(o.order_id); };
@@ -951,6 +973,7 @@ dcModule('OrdersView', function () {
   DC.dropDetailCache = function () { detCache = {}; homeCache = {}; };
 
   DC.showDetail = function (d, msg) {
+    wgFromList = false;
     if (msg) DC.refreshHome();
     cur = d; detOpenId = d.order.order_id; DC.currentCode = d.order.order_code; detCache[d.order.order_id] = { t: Date.now(), data: d };
     var o = d.order, p = d.payment, box = $('odDBody'); box.textContent = '';
@@ -1423,7 +1446,7 @@ dcModule('OrdersView', function () {
     if (o.weighed && c.total !== o.total) box.appendChild(mk('div', 'muted', 'Total sebelumnya ' + rp(o.total) + ' · selisih ' + (c.total > o.total ? '+' : '-') + rp(Math.abs(c.total - o.total))));
     if (wg.d.payment && wg.d.payment.status === 'lunas' && c.total !== wg.d.payment.amount) box.appendChild(mk('div', 'muted', 'Sudah dibayar ' + rp(wg.d.payment.amount) + ' · ' + (c.total > wg.d.payment.amount ? 'kurang ' : 'lebih ') + rp(Math.abs(c.total - wg.d.payment.amount)) + ' (selesaikan dengan pelanggan).'));
   }
-  $('btnWgBack').onclick = function () { DC.showDetail(wg.d, ''); };
+  $('btnWgBack').onclick = function () { if (wgFromList) { wgFromList = false; DC.openOrders(); } else DC.showDetail(wg.d, ''); };
   $('btnWgSave').onclick = async function () {
     var b = this, o = wg.d.order, c = wgCalc(); $('wgMsg').textContent = '';
     if (c.missing) { $('wgMsg').textContent = wg.partner ? 'Isi total berat dulu.' : 'Isi jumlah semua item dulu.'; return; }
@@ -1448,6 +1471,7 @@ dcModule('OrdersView', function () {
     if (!res.ok) { handleErr(res, 'wgMsg'); return; }
     if (wg.request) { DC.openDetail(o.order_id).then(function () { $('odDMsg').textContent = 'Permintaan dikirim. Menunggu izin Owner.'; }); return; }
     var dd = res.data;
+    if (wgFromList) { wgFromList = false; DC.dropDetailCache(); DC.openOrders(); DC.toast('Timbangan disimpan. Total ' + rp(dd.order.total) + '.'); return; }
     DC.showDetail(dd, 'Timbangan disimpan. Total ' + rp(dd.order.total) + '.' + (!DC.isOwner() && c.disc > 0 ? ' Owner diberi tahu soal diskon.' : ''));
   };
 
