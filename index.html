@@ -207,6 +207,18 @@
     <div id="rMsg" class="msg" style="color:var(--sage)"></div>
   </div>
 
+  <div id="v-setpw" class="card hidden">
+    <h2>Atur password</h2>
+    <p class="muted" style="margin:6px 0 0">Akun: <strong id="spUser" style="color:var(--text)"></strong></p>
+    <label for="spPw">Password baru (minimal 8 karakter, ada huruf dan angka)</label>
+    <input id="spPw" type="text" maxlength="60" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Ketik password baru">
+    <label style="display:flex; gap:8px; align-items:center; margin-top:12px; font-weight:600"><input id="spMust" type="checkbox" style="width:auto; margin:0"> Minta pengguna menggantinya saat login berikutnya</label>
+    <div class="info">Semua sesi login pengguna ini dihentikan, jadi ia harus login lagi dengan password baru. Beri tahu dia password-nya.</div>
+    <button id="btnSpSave">Simpan password</button>
+    <button id="btnSpBack" class="ghost">Batal</button>
+    <div id="spMsg" class="msg"></div>
+  </div>
+
   <div id="v-confirm" class="card hidden">
     <h2>Konfirmasi</h2>
     <p id="cText" style="margin:10px 0 0"></p>
@@ -227,7 +239,7 @@
 <script>
   var KEY = 'dc_token';
   var ROLE = { owner: 'Owner', admin: 'Admin/Kasir', cs: 'CS', kurir: 'Kurir' };
-  var VIEWS = ['loading', 'v-login', 'v-change', 'v-home', 'v-users', 'v-form', 'v-result', 'v-confirm'];
+  var VIEWS = ['loading', 'v-login', 'v-change', 'v-home', 'v-users', 'v-form', 'v-result', 'v-confirm', 'v-setpw'];
   var state = { token: null, user: null, users: [] };
   var form = { mode: 'create', id: null };
   var pendingConfirm = null;
@@ -262,7 +274,7 @@
     'v-ord': 'Pesanan', 'v-orddetail': 'Detail Pesanan', 'v-ordnew': 'Pesanan Baru', 'v-ordedit': 'Edit Pesanan', 'v-weigh': 'Timbang', 'v-reason': 'Konfirmasi',
     'v-cust': 'Pelanggan', 'v-custform': 'Pelanggan', 'v-ai': 'Asisten AI', 'v-reqs': 'Permintaan Izin', 'v-log': 'Log Aktivitas',
     'v-set': 'Pengaturan', 'v-pkg': 'Paket & Harga', 'v-pkgform': 'Paket', 'v-pkghist': 'Riwayat Harga', 'v-biz': 'Data Bisnis', 'v-fee': 'Tarif Antar',
-    'v-receipt': 'Nota', 'v-export': 'Ekspor', 'v-logo': 'Logo', 'v-confirm': 'Konfirmasi', 'v-result': 'Hasil'
+    'v-receipt': 'Nota', 'v-export': 'Ekspor', 'v-logo': 'Logo', 'v-confirm': 'Konfirmasi', 'v-result': 'Hasil', 'v-setpw': 'Atur Password'
   };
   function setTitle(id) {
     var t = TITLES[id], cd = window.DC && DC.currentCode;
@@ -273,7 +285,7 @@
   // ---------- Tombol Kembali (pojok kiri atas) ----------
   // Setiap layar memakai tombol "Kembali/Batal" miliknya sendiri, jadi perilakunya selalu sama.
   var BACK_BTN = {
-    'v-users': 'btnUsersBack', 'v-form': 'btnFormBack', 'v-confirm': 'btnConfirmNo',
+    'v-users': 'btnUsersBack', 'v-form': 'btnFormBack', 'v-confirm': 'btnConfirmNo', 'v-setpw': 'btnSpBack',
     'v-cust': 'btnSlCustBack', 'v-custform': 'btnSlCfBack', 'v-ordnew': 'btnSlNoBack',
     'v-ordedit': 'btnOdEdBack', 'v-reason': 'btnOdRsBack',
     'v-set': 'btnSetBack', 'v-fee': 'btnFeeBack', 'v-pkg': 'btnPkgBack', 'v-pkgform': 'btnPfBack', 'v-pkghist': 'btnPhBack', 'v-biz': 'btnBzBack'
@@ -491,7 +503,10 @@
         var acts = mk('div', 'acts');
         acts.appendChild(smallBtn('Edit', function () { openForm('edit', u); }));
         acts.appendChild(smallBtn(u.is_active ? 'Nonaktifkan' : 'Aktifkan', function () { askToggle(u); }));
-        if (state.user.role === 'owner') acts.appendChild(smallBtn('Reset password', function () { askReset(u); }));
+        if (state.user.role === 'owner') {
+          acts.appendChild(smallBtn('Atur password', function () { openSetPw(u); }));
+          acts.appendChild(smallBtn('Reset password', function () { askReset(u); }));
+        }
         row.appendChild(acts);
       }
       box.appendChild(row);
@@ -570,6 +585,26 @@
       });
   }
 
+  var spTarget = null;
+  function openSetPw(u) {
+    spTarget = u; $('spUser').textContent = u.full_name + ' (@' + u.username + ')';
+    $('spPw').value = ''; $('spMust').checked = false; $('spMsg').textContent = '';
+    show('v-setpw'); setTimeout(function () { $('spPw').focus(); }, 50);
+  }
+  $('btnSpBack').onclick = function () { spTarget = null; $('spPw').value = ''; openUsers(); };
+  $('btnSpSave').onclick = async function () {
+    var b = this; if (!spTarget) return; $('spMsg').textContent = '';
+    var pw = $('spPw').value;
+    if (pw.length < 8) { $('spMsg').textContent = 'Password minimal 8 karakter.'; return; }
+    if (!/[A-Za-z]/.test(pw) || !/[0-9]/.test(pw)) { $('spMsg').textContent = 'Password harus mengandung huruf dan angka.'; return; }
+    busy(b, true, 'Menyimpan...');
+    var r = await call('users.setPassword', { user_id: spTarget.user_id, password: pw, must_change: $('spMust').checked });
+    busy(b, false, 'Simpan password');
+    if (!r.ok) { if (r.error.code === 'AUTH') { goLogin(r.error.message); return; } $('spMsg').textContent = r.error.message; return; }
+    var nm = spTarget.full_name; spTarget = null; $('spPw').value = '';
+    openUsers('Password ' + nm + ' diubah. Sesi login lamanya dihentikan.');
+  };
+
   function askReset(u) {
     askConfirm('Reset password ' + u.full_name + '? Password sementara baru dibuat dan semua sesi aktifnya dihentikan.',
       async function () {
@@ -627,7 +662,7 @@
   })();
 
   // ---------- Pembaruan: tiap 30 menit dan saat kembali ke aplikasi, cek apakah ada versi baru ----------
-  var CLIENT_BUILD = '20261209-17';
+  var CLIENT_BUILD = '20261209-18';
   (function () {
     var lastChk = 0;
     async function chk() {
@@ -677,7 +712,7 @@
 // Memuat semua bagian aplikasi (views/*.html) paralel; tiap file di-cache per versi (?v=) jadi buka kedua kali instan.
 (function () {
   var MODS = ['SettingsView', 'SalesView', 'OrdersView', 'ReceiptView', 'ExportView', 'FeesView', 'LogoView'];
-  var V = window.DC_BUILD || '20261209-17';
+  var V = window.DC_BUILD || '20261209-18';
   function get(n) {
     return fetch('views/' + n + '.html?v=' + V).then(function (r) { if (!r.ok) throw new Error(n); return r.text(); }).catch(function () { (window.DC_MISSING = window.DC_MISSING || []).push(n); return ''; });
   }
