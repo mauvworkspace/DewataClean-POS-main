@@ -319,6 +319,7 @@ dcModule('SalesView', function () {
         if (!mt) return;
         d.value = mt[1]; h.value = mt[2]; m.value = mt[3];
       },
+      lock: function (on) { [d, h, m].forEach(function (el) { el.disabled = !!on; }); },
       onChange: function (fn) { [d, h, m].forEach(function (el) { el.addEventListener('change', fn); el.addEventListener('input', fn); }); },
       clear: function () {
         var t = nowIn(zoff());
@@ -372,8 +373,11 @@ dcModule('SalesView', function () {
   function autoDelivery() {
     var k = orderKinds(), note = $('slNoDelNote'), aw = $('slNoDelAutoWrap');
     if (k.shoe) note.textContent = 'Shoe Cleaning: estimasi pengantaran 6-12 jam setelah barang diterima outlet. Isi jadwal delivery manual jika sudah pasti (boleh dikosongkan).';
-    else if (k.laundry) note.textContent = 'Jadwal delivery otomatis = jadwal pickup + ' + dur(k.dur) + '. Bisa diubah manual.';
+    else if (k.laundry) note.textContent = 'Jadwal delivery otomatis = jadwal pickup + ' + dur(k.dur) + ' (sesuai paket, tidak bisa diubah).';
     else note.textContent = 'Pilih paket dulu, jadwal delivery akan terisi otomatis.';
+    var locked = k.laundry && !k.shoe;
+    if (locked) delManual = false;
+    dtDel.lock(locked);
     aw.classList.toggle('hidden', !(delManual && k.laundry && !k.shoe));
     if (!delManual) {
       var pick = dtPick.get();
@@ -562,11 +566,12 @@ dcModule('SalesView', function () {
     $('slNoSearch').value = '';
     $('slNoFul').value = 'pickup_delivery';
     $('slNoPickWrap').classList.remove('hidden');
-    $('slNoWb').checked = false;
+    $('slNoWb').checked = true;
     dtPick.clear(); dtDel.clear(); delManual = false;
     $('slNoExtra').value = ''; $('slNoMap').value = ''; $('slNoNotes').value = '';
     $('slNoLoc').value = ''; lastLocAuto = '';
     $('slNoSrc').innerHTML = '<option value="">Pilih asal pelanggan</option>' + sources.map(function (s) { return '<option>' + s + '</option>'; }).join('');
+    if (sources.indexOf('Google Ads') >= 0) $('slNoSrc').value = 'Google Ads';
     $('slPtProp').innerHTML = Object.keys(partnerCfg.props).map(function (k) { return '<option>' + k + '</option>'; }).join('');
     $('slPtMap').href = partnerCfg.map;
     ['slPtRoom', 'slPtBags', 'slPtLoc'].forEach(function (id) { $(id).value = ''; });
@@ -930,7 +935,13 @@ dcModule('SalesView', function () {
     show('v-ordnew');
     var who = chosen ? '' : ' Pelanggan "' + (d.name || '?') + '" (' + (d.phone || 'tanpa nomor') + ') belum ada di daftar: pilih atau tambahkan dulu.';
     $('slNoMsg').textContent = 'AI sudah mengisi form. Periksa lagi sebelum disimpan.' + who;
-    if (!chosen && d.name) { $('slNoSearch').value = d.name; renderResults(); }
+    if (!chosen && d.name) {
+      $('slNoSearch').value = d.name; renderResults();
+      // Pelanggan belum ada: buka form Pelanggan baru yang sudah terisi dari AI, tinggal periksa lalu Simpan.
+      openCustForm('create', null, true);
+      $('slCfName').value = d.name; $('slCfWa').value = d.phone ? '+' + digits(d.phone) : ''; $('slCfAddr').value = d.location || '';
+      $('slCfMsg').textContent = 'Diisi oleh AI. Periksa nama, nomor, dan alamat, lalu Simpan.';
+    }
   };
 });
 </script>
