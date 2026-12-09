@@ -358,9 +358,10 @@ dcModule('OrdersView', function () {
     filter = 'all'; sel.value = 'all';
   }
 
+  function isAdminRole() { return !!(state.user && state.user.role === 'admin'); }
   function homeQuery() {
     var q = { deleted: filter === 'deleted' };
-    if (DC.isOwner()) { if (rng.mode === 'all') q.all = true; else if (rng.mode === 'range') { q.from = rng.from; q.to = rng.to; } }
+    if (DC.isOwner() || isAdminRole()) { if (rng.mode === 'all') q.all = true; else if (rng.mode === 'range') { q.from = rng.from; q.to = rng.to; } }
     else if (rng.mode === 'range' && rng.from) q.date = rng.from;
     return q;
   }
@@ -471,7 +472,7 @@ dcModule('OrdersView', function () {
     bar.classList.remove('hidden');
     function setRange(m, f, t) { rng = { mode: m, from: f || '', to: t || '' }; DC.openOrders(); }
     var today = s.today_date;
-    if (DC.isOwner()) {
+    if (DC.isOwner() || isAdminRole()) {
       [['today', 'Hari ini'], ['7', '7 hari'], ['month', 'Bulan ini'], ['all', 'Semua']].forEach(function (x) {
         var on = (x[0] === 'today' && rng.mode === 'range' && rng.from === today && rng.to === today) || (x[0] === 'today' && rng.mode === 'today') || (x[0] === 'all' && rng.mode === 'all');
         var b = mk('button', 'sm' + (on ? ' on' : ''), x[1]); b.type = 'button';
