@@ -29,7 +29,8 @@
   .odrow.oc-soon { border-left-color:#e8590c; }
   .odrow.oc-late { border-left-color:#c0392b; }
   .odrow.oc-canc { border-left-color:#9a93b4; opacity:.8; }
-  .odrow.oc-pt { background:#F5F2FB; border-color:#e6dff4; }
+  .odrow.oc-pt { background:#F5F2FB; border-top-color:#e6dff4; border-right-color:#e6dff4; border-bottom-color:#e6dff4; }
+  .odrow.oc-paid { border-left-color:#2A9D8F; } .odrow.oc-paid > .sn { background:#2A9D8F; }
   .odrow.oc-pt:hover { background:#EFEAF9; }
   .odrow > .sn { position:absolute; left:-12px; top:-11px; box-sizing:border-box; min-width:26px; padding:2px 8px; border-radius:99px; background:var(--brand2); color:#fff; font-size:12px; font-weight:800; text-align:center; box-shadow:0 2px 6px #3b2f6355; }
   .odrow.oc-done > .sn { background:#1B7F4B; } .odrow.oc-late > .sn { background:#c0392b; } .odrow.oc-soon > .sn { background:#e8590c; }
@@ -661,7 +662,7 @@ dcModule('OrdersView', function () {
       left.appendChild(dl);
       if (o.pickup_scheduled_at && o.fulfillment === 'pickup_delivery') left.appendChild(mk('div', 'tline t-pickup', '🚚 Pickup: ' + fdate(o.pickup_scheduled_at)));
       var ri = readyInfo(o);
-      row.classList.add(o.status === 'Selesai' ? 'oc-done' : o.status === 'Dibatalkan' ? 'oc-canc' : ri && ri.cls === 'late' ? 'oc-late' : ri && ri.cls === 'soon' ? 'oc-soon' : 'oc-wait');
+      row.classList.add(o.status === 'Selesai' ? 'oc-done' : o.status === 'Dibatalkan' ? 'oc-canc' : ri && ri.cls === 'late' ? 'oc-late' : ri && ri.cls === 'soon' ? 'oc-soon' : (o.is_partner && o.payment_status === 'lunas' ? 'oc-paid' : 'oc-wait'));
       if (ri) left.appendChild(ri.cls === 'late' ? mk('div', 'rdy late', '⚠ ' + ri.txt) : mk('div', 'rdy ' + ri.cls, ri.txt));
       if (needWeigh(o)) left.appendChild(mk('span', 'chipw', 'BELUM DITIMBANG'));
       var canRecv = DC.isEditor() && waitRecv(o) && o.status !== 'Dibatalkan' && filter !== 'deleted';
