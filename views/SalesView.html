@@ -184,7 +184,7 @@ dcModule('SalesView', function () {
 
   var cust = [], pk = { services: [], packages: [] }, chosen = null, rows = [];
   var custForm = { mode: 'create', id: null, fromOrder: false };
-  var custShowDeleted = false;
+  var custShowDeleted = false, custCacheDel = false;
   var fees = { free_km: 1, per_km: 5000, scope: 'shoe' };
 
   function isEditor() { return DC.isEditor(); }
@@ -325,18 +325,23 @@ dcModule('SalesView', function () {
   $('btnSlCustBack').onclick = function () { goHome(); };
 
   // ================= PELANGGAN =================
-  DC.openCust = async function (msg) {
+  DC.openCust = async function (msg, soft) {
     var owner = DC.isOwner();
     if (!owner) custShowDeleted = false;
     $('slCustFilterWrap').classList.toggle('hidden', !owner);
     $('slCustFilter').value = custShowDeleted ? 'deleted' : 'active';
     $('slCustMsg').textContent = msg || '';
-    showLoading($('slCustList'));
+    // Tampilkan daftar yang sudah ada dulu (langsung muncul), lalu segarkan diam-diam di belakang.
+    var cached = !!(cust && cust.length) && custCacheDel === custShowDeleted;
+    if (soft || cached) renderCust(); else showLoading($('slCustList'));
     $('btnSlCustAdd').classList.toggle('hidden', !isEditor() || custShowDeleted);
     show('v-cust');
-    var r = await call('customers.list', { deleted: custShowDeleted });
-    if (!r.ok) { $('slCustList').textContent = ''; handleErr(r, 'slCustMsg'); return; }
-    cust = r.data;
+    if (soft === 'nofetch') return;
+    var want = custShowDeleted;
+    var r = await call('customers.list', { deleted: want }, { quiet: soft || cached });
+    if (!r.ok) { if (!cached) $('slCustList').textContent = ''; handleErr(r, 'slCustMsg'); return; }
+    if (want !== custShowDeleted) return;
+    cust = r.data; custCacheDel = want;
     renderCust();
   };
   $('slCustFilter').onchange = function () { custShowDeleted = this.value === 'deleted'; DC.openCust(); };
@@ -380,7 +385,7 @@ dcModule('SalesView', function () {
         (c.open_orders > 0 ? ' PERHATIAN: masih ada ' + c.open_orders + ' pesanan berjalan atas nama pelanggan ini.' : ''),
       needReason: true, label: 'Alasan penghapusan', go: 'Hapus pelanggan',
       run: function (reason) { return call('customers.delete', { customer_id: c.customer_id, reason: reason }); },
-      done: function () { DC.openCust('Pelanggan ' + c.full_name + ' dihapus.'); },
+      done: function () { cust = (cust || []).filter(function (x) { return x.customer_id !== c.customer_id; }); DC.openCust('Pelanggan ' + c.full_name + ' dihapus.', 'nofetch'); },
       back: function () { DC.openCust(); }
     });
   }
