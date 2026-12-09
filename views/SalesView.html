@@ -14,6 +14,8 @@
   a.wa { color:var(--brand); font-weight:600; }
   .errbox { background:#FBE3E0; color:#a32a1d; border:1px solid #f0b8b1; border-radius:14px; padding:10px 14px; font-weight:600; margin-top:10px; }
   #v-ordnew .bad { border-color:#c0392b !important; box-shadow:0 0 0 3px rgba(192,57,43,.18) !important; }
+  a.locl { color:#1a5fb4; font-weight:700; text-decoration:underline; text-decoration-color:rgba(26,95,180,.35); text-underline-offset:3px; }
+  a.locl:hover { text-decoration-color:#1a5fb4; }
 </style>
 
 <template id="tpl-sales">
@@ -170,7 +172,46 @@ dcModule('SalesView', function () {
     } catch (e) { return String(iso); }
   };
   DC.parseQty = function (s) { var n = Number(String(s).trim().replace(',', '.')); return isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0; };
-  DC.payPill = function (st) { return mk('span', 'pill ' + (st === 'lunas' ? 'ok' : 'warn'), st === 'lunas' ? 'Lunas' : 'Belum bayar'); };
+  // "Lunas via Tunai" / "Lunas via Tunai + Transfer" (pembayaran campuran)
+  var PAYL = { cash: 'Tunai', qris: 'QRIS', transfer: 'Transfer' };
+  DC.payPill = function (st, method, split) {
+    if (st !== 'lunas') return mk('span', 'pill warn', 'Belum bayar');
+    var via = '';
+    if (split && typeof split === 'object') via = Object.keys(split).filter(function (k) { return split[k] > 0; }).map(function (k) { return PAYL[k] || k; }).join(' + ');
+    if (!via && method) via = PAYL[method] || method;
+    return mk('span', 'pill ok', via ? 'Lunas via ' + via : 'Lunas');
+  };
+
+  // ---- Lokasi yang bisa diklik (Google Maps, selalu diarahkan ke Bali) ----
+  // Pemindai pintar: bagian nama tempat dijadikan tautan; nomor kamar/unit tetap teks biasa.
+  DC.locSplit = function (s) {
+    s = String(s || '').trim();
+    var m = s.match(/^(.*?)[,;\-\u2013]?\s*\b((?:room|rm|kamar|kmr|unit|suite|lantai|lt|floor|villa\s*no|no|nomor|blok|block)\b\.?\s*[\w#\-\/]+.*)$/i);
+    if (m && m[1].trim()) return { addr: m[1].trim().replace(/[,;\-\u2013]\s*$/, ''), rest: m[2].trim() };
+    m = s.match(/^(.*),\s*([^,]*\d[^,]*)$/);
+    if (m && m[1].trim()) return { addr: m[1].trim(), rest: m[2].trim() };
+    m = s.match(/^(.*[A-Za-z]{3,}.*?)\s+([A-Za-z]?\d{2,5}[A-Za-z]?)$/);           // "HILTON NUSA DUA 3212"
+    if (m && m[1].trim()) return { addr: m[1].trim(), rest: m[2].trim() };
+    return { addr: s, rest: '' };
+  };
+  DC.mapsUrl = function (addr) {
+    var q = String(addr || '').trim();
+    if (!/bali|nusa dua|kuta|ubud|seminyak|canggu|jimbaran|sanur|uluwatu|ungasan|denpasar|legian/i.test(q)) q += ' Bali';
+    return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q + ', Indonesia');
+  };
+  DC.locNode = function (loc, mapLink, noStop) {
+    var wrap = mk('span', 'locn');
+    var ls = DC.locSplit(loc);
+    if (!ls.addr) return wrap;
+    var a = mk('a', 'locl', '📍 ' + ls.addr);
+    a.href = /^https?:\/\//i.test(mapLink || '') ? mapLink : DC.mapsUrl(ls.addr);
+    a.target = '_blank'; a.rel = 'noopener';
+    a.title = 'Buka di Google Maps';
+    a.onclick = function (e) { e.stopPropagation(); };
+    wrap.appendChild(a);
+    if (ls.rest) wrap.appendChild(document.createTextNode(', ' + ls.rest));
+    return wrap;
+  };
   DC.statusPill = function (st) {
     var cls = st === 'Dibatalkan' ? 'bad' : st === 'Selesai' ? 'ok'
       : (st === 'Siap Diambil' || st === 'Siap Diantar' || st === 'Sedang Diantar') ? 'warn' : '';

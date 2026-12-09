@@ -15,8 +15,8 @@ dcModule('ReceiptView', function () {
   };
 
   // ----- nota berbahasa Inggris -----
-  var RC = { purple: '#3B2F63', stripe: '#FBDC8A', muted: '#6B6585', dash: '#BDB9D0', green: '#1E8449', red: '#B3382C', gray: '#5B5B66' };
-  var FONT = '"Helvetica Neue", Arial, sans-serif';
+  var RC = { purple: '#3B2F63', stripe: '#FBDC8A', muted: '#4A4468', dash: '#BDB9D0', green: '#1E8449', red: '#B3382C', gray: '#5B5B66' };
+  var FONT = 'Arial, "Segoe UI", Helvetica, sans-serif';   // Arial: tebal & jelas di semua perangkat
   var PAYM_EN = { cash: 'Cash', transfer: 'Transfer', qris: 'QRIS' };
 
   function enMoney(n) { return 'Rp ' + Number(n).toLocaleString('en-US'); }
@@ -72,14 +72,14 @@ dcModule('ReceiptView', function () {
     function row(label, value, bold) {
       ctx.font = '20px ' + FONT;
       var lw = ctx.measureText(label).width;
-      var f = fitFont(ctx, value, bold ? 'bold' : '', 20, W - 2 * P - lw - 20, 12);
+      var f = fitFont(ctx, value, 'bold', 20, W - 2 * P - lw - 20, 12);
       txt(label, P, y, '20px ' + FONT, RC.muted);
       txt(value, W - P, y, f, RC.purple, 'right');
       y += 38;
     }
     function line(label, value) {
       txt(label, P, y, '20px ' + FONT, RC.muted);
-      txt(value, W - P, y, '20px ' + FONT, RC.purple, 'right');
+      txt(value, W - P, y, 'bold 20px ' + FONT, RC.purple, 'right');
       y += 34;
     }
 
@@ -123,7 +123,7 @@ dcModule('ReceiptView', function () {
         y += 42; return;
       }
       txt(fmtNum(billed) + ' ' + enUnit(i.unit, billed) + ' x ' + enMoney(i.unit_price), P, y, '20px ' + FONT, RC.muted);
-      txt(enMoney(i.line_subtotal), W - P, y, '20px ' + FONT, RC.purple, 'right');
+      txt(enMoney(i.line_subtotal), W - P, y, 'bold 20px ' + FONT, RC.purple, 'right');
       if (billed !== i.quantity) {
         y += 28;
         var why = i.quantity < i.min_qty

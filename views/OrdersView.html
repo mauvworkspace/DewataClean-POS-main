@@ -502,6 +502,7 @@ dcModule('OrdersView', function () {
         });
         left.appendChild(il);
       }
+      if (o.location) { var ll = mk('div', 'tline'); ll.appendChild(DC.locNode(o.location, o.map_link)); left.appendChild(ll); }
       var dl = mk('div', 'tline');
       dl.appendChild(mk('span', 't-date', '📅 ' + fdate(o.created_at)));
       dl.appendChild(document.createTextNode(' '));
@@ -519,7 +520,7 @@ dcModule('OrdersView', function () {
       right.appendChild(mk('strong', '', rp(o.total) + (!o.weighed && o.status !== 'Dibatalkan' ? '*' : '')));
       right.appendChild(mk('div'));
       right.appendChild(DC.statusPill(o.status));
-      if (o.status !== 'Dibatalkan') right.appendChild(DC.payPill(o.payment_status));
+      if (o.status !== 'Dibatalkan') right.appendChild(DC.payPill(o.payment_status, o.payment_method, o.payment_split));
       else if (o.payment_status === 'lunas') right.appendChild(mk('span', 'pill', o.refund_total > 0 ? 'Refund ' + rp(o.refund_total) : 'Lunas, tanpa refund'));
       top.appendChild(left); top.appendChild(right); row.appendChild(top);
       var finOk = o.is_partner || o.payment_status === 'lunas';
@@ -750,7 +751,7 @@ dcModule('OrdersView', function () {
   DC.dropDetailCache = function () { detCache = {}; homeCache = {}; };
 
   DC.showDetail = function (d, msg) {
-    cur = d; detOpenId = d.order.order_id; detCache[d.order.order_id] = { t: Date.now(), data: d };
+    cur = d; detOpenId = d.order.order_id; DC.currentCode = d.order.order_code; detCache[d.order.order_id] = { t: Date.now(), data: d };
     var o = d.order, p = d.payment, box = $('odDBody'); box.textContent = '';
     var paid = !!p && p.status === 'lunas';
     var cancelled = o.status === 'Dibatalkan';
@@ -762,7 +763,7 @@ dcModule('OrdersView', function () {
     head.appendChild(mk('h2', '', o.order_code));
     var pills = mk('div');
     pills.appendChild(DC.statusPill(o.status));
-    if (p) pills.appendChild(DC.payPill(p.status));
+    if (p) pills.appendChild(DC.payPill(p.status, p.method, p.split));
     head.appendChild(pills); box.appendChild(head);
 
     if (cancelled) {
@@ -824,7 +825,7 @@ dcModule('OrdersView', function () {
     box.appendChild(cRow);
     box.appendChild(DC.kv('Metode layanan', DC.FUL[o.fulfillment] || o.fulfillment));
     if (o.source) box.appendChild(DC.kv('Sumber pelanggan', o.source));
-    if (o.location) box.appendChild(DC.kv('Lokasi', o.location));
+    if (o.location) { var lr = mk('div', 'hrow'); lr.appendChild(mk('div', 'muted', 'Lokasi')); var lv = mk('div'); lv.appendChild(DC.locNode(o.location, o.map_link)); lr.appendChild(lv); box.appendChild(lr); }
     if (o.map_link) {
       var mr = mk('div', 'hrow'); mr.appendChild(mk('div', 'muted', 'Google Maps'));
       var ma = mk('a', 'wa', 'Buka lokasi di Google Maps'); ma.href = o.map_link; ma.target = '_blank'; ma.rel = 'noopener'; mr.appendChild(ma); box.appendChild(mr);
