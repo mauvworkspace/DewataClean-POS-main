@@ -884,6 +884,19 @@ dcModule('SalesView', function () {
       fr.readAsDataURL(file);
     });
   }
+  // Kode paket dari AI -> paket di daftar Paket & Harga (pola sama seperti di server).
+  var AI_PK = { e2: /\b2[\s-]*hour/i, e3: /\b3[\s-]*hour/i, f6: /\b6[\s-]*hour/i, r12: /\b12[\s-]*hour/i, sp: /shoe/i, bcl: /bed\s*cover.*large|large.*bed\s*cover/i, bcm: /bed\s*cover.*medium|medium.*bed\s*cover/i };
+  function aiItems(d) {
+    if (!d.codes) return d.items || [];   // server versi lama
+    var out = [];
+    d.codes.forEach(function (c) {
+      var re = AI_PK[c.pk]; if (!re) return;
+      var p = (pk.packages || []).filter(function (x) { return x.is_active !== false && re.test(String(x.name)); })[0];
+      if (!p || out.some(function (z) { return z.package_id === p.package_id; })) return;
+      out.push({ package_id: p.package_id, package_name: p.name, quantity: c.quantity });
+    });
+    return out;
+  }
   $('btnSlAiGo').onclick = async function () {
     var b = this; $('slAiMsg').textContent = '';
     var img = null;
@@ -894,6 +907,7 @@ dcModule('SalesView', function () {
     busy(b, false, 'Baca dengan AI');
     if (!r.ok) { handleErr(r, 'slAiMsg'); return; }
     var d = r.data;
+    d.items = aiItems(d);
     aiDone = true; aiLock(); $('slAiText').value = ''; $('slAiImg').value = ''; aiShow(null);
     if (d.phone) {
       var pd = digits(d.phone), hit = cust.filter(function (c) { return c.whatsapp && pd && (c.whatsapp === pd || c.whatsapp.slice(-9) === pd.slice(-9)); })[0];
