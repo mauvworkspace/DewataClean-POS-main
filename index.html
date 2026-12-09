@@ -367,7 +367,14 @@
         .then(function (j) { clearTimeout(t); return j; }, function (e) { clearTimeout(t); throw e; });
     }
     var t0 = performance.now();
-    return once().catch(function (e) { if (!isRead) throw e; return once(); })
+    // "Sistem sedang sibuk" (BUSY) berarti permintaan belum dijalankan sama sekali, jadi aman diulang otomatis (maks 2 kali).
+    function withBusyRetry(n) {
+      return once().then(function (r) {
+        if (r && !r.ok && r.error && r.error.code === 'BUSY' && n < 2) return new Promise(function (res) { setTimeout(res, 1500 * (n + 1)); }).then(function () { return withBusyRetry(n + 1); });
+        return r;
+      });
+    }
+    return withBusyRetry(0).catch(function (e) { if (!isRead) throw e; return withBusyRetry(0); })
       .catch(function () { return NET; })
       .then(function (r) {
         if (!quiet) busyOff();
@@ -672,7 +679,7 @@
   })();
 
   // ---------- Pembaruan: tiap 30 menit dan saat kembali ke aplikasi, cek apakah ada versi baru ----------
-  var CLIENT_BUILD = '20261209-26';
+  var CLIENT_BUILD = '20261209-27';
   (function () {
     var lastChk = 0;
     async function chk() {
@@ -722,7 +729,7 @@
 // Memuat semua bagian aplikasi (views/*.html) paralel; tiap file di-cache per versi (?v=) jadi buka kedua kali instan.
 (function () {
   var MODS = ['SettingsView', 'SalesView', 'OrdersView', 'ReceiptView', 'ExportView', 'FeesView', 'LogoView'];
-  var V = window.DC_BUILD || '20261209-26';
+  var V = window.DC_BUILD || '20261209-27';
   function get(n) {
     return fetch('views/' + n + '.html?v=' + V).then(function (r) { if (!r.ok) throw new Error(n); return r.text(); }).catch(function () { (window.DC_MISSING = window.DC_MISSING || []).push(n); return ''; });
   }
