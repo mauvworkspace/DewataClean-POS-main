@@ -127,7 +127,7 @@ dcModule('ReceiptView', function () {
       if (billed !== i.quantity) {
         y += 28;
         var why = i.quantity < i.min_qty
-          ? 'Minimum charge applies (' + fmtNum(i.min_qty) + ' ' + enUnit(i.unit, i.min_qty) + ')'
+          ? 'Actual ' + fmtNum(i.quantity) + ' ' + enUnit(i.unit, i.quantity) + ' · minimum charge applies (' + fmtNum(i.min_qty) + ' ' + enUnit(i.unit, i.min_qty) + ')'
           : 'Actual ' + fmtNum(i.quantity) + ' ' + enUnit(i.unit, i.quantity) + (i.exact ? ' (rounded up to 0.5 kg)' : ' (rounded up)');
         txt(why, P, y, 'italic 18px ' + FONT, RC.muted);
       } else if (i.exact && !partner) {
