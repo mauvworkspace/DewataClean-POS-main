@@ -110,7 +110,7 @@
       <div id="odPmCards" class="cards"></div>
     </div>
     <div id="odExportBox" class="hidden"></div>
-    <div id="odOwnerTools" class="acts hidden" style="margin:0 0 10px"><button id="btnOdLog" class="sm" type="button">Log Aktivitas</button></div>
+    <div id="odOwnerTools" class="acts hidden" style="margin:0 0 10px"><button id="btnOdLog" class="sm" type="button">Log Aktivitas</button><button id="btnOdPerf" class="sm" type="button">Kecepatan</button></div>
     <div class="fgrid">
       <input id="odSearch" type="text" placeholder="Cari kode, nama, WA, lokasi, catatan">
       <select id="odFilter"></select>
@@ -191,6 +191,14 @@
     <button id="btnRqBack" class="ghost">Kembali ke daftar</button>
   </div>
 
+  <div id="v-perf" class="card hidden">
+    <h2>Kecepatan</h2>
+    <div class="muted">20 panggilan terakhir. <b>Server</b> = waktu kode berjalan. <b>Tunggu</b> = total dikurangi server (jaringan + Google membuka script). <b>Sheet</b> = jumlah baca/tulis dan waktunya. Klik beberapa menu dulu, lalu salin laporan dan kirim ke Claude.</div>
+    <div id="prList" style="overflow-x:auto;margin-top:8px"></div>
+    <button id="btnPrCopy" type="button">Salin laporan</button>
+    <button id="btnPrBack" class="ghost" type="button">Kembali ke daftar</button>
+  </div>
+
   <div id="v-log" class="card hidden">
     <h2>Log Aktivitas</h2>
     <div class="muted">200 catatan terbaru dari semua pengguna.</div>
@@ -239,7 +247,7 @@ dcModule('OrdersView', function () {
   };
   if (!DC || !DC.rp) throw new Error('SalesView harus termuat lebih dulu');
   document.querySelector('.wrap').appendChild(document.getElementById('tpl-orders').content.cloneNode(true));
-  ['v-ord', 'v-orddetail', 'v-weigh', 'v-ordedit', 'v-reqs', 'v-log', 'v-reason'].forEach(function (v) { VIEWS.push(v); });
+  ['v-ord', 'v-orddetail', 'v-weigh', 'v-ordedit', 'v-reqs', 'v-log', 'v-perf', 'v-reason'].forEach(function (v) { VIEWS.push(v); });
 
   var rp = DC.rp, dur = DC.dur, fdate = DC.fdate, digits = DC.digits, parseQty = DC.parseQty;
   var rng = { mode: 'today', from: '', to: '' };     // rentang pemasukan (Owner: bebas, Admin: satu tanggal)
@@ -281,6 +289,38 @@ dcModule('OrdersView', function () {
   function closeDetail() { DC.openOrders('', true); }
   $('btnRqBack').onclick = function () { DC.openOrders(); };
   $('btnLgBack').onclick = function () { DC.openOrders(); };
+  $('btnPrBack').onclick = function () { DC.openOrders(); };
+
+  // ----- Kecepatan (Owner) -----
+  function perfLines() {
+    return (window.DC_PERF || []).slice(0, 20).map(function (p) {
+      var t = p.t || {};
+      return { a: p.a, rt: p.rt, sv: t.total != null ? t.total : null, wait: t.total != null ? p.rt - t.total : null,
+        sh: t.total != null ? t.r + 'b/' + t.w + 't ' + t.sms + 'ms' : '-', hit: t.hit, open: t.open, auth: t.auth, ok: p.ok };
+    });
+  }
+  function renderPerf() {
+    var box = $('prList'); box.textContent = '';
+    var rows = perfLines();
+    if (!rows.length) { box.appendChild(mk('p', 'muted', 'Belum ada data. Klik beberapa menu lalu buka halaman ini lagi.')); return; }
+    var tb = document.createElement('table'); tb.style.cssText = 'width:100%;border-collapse:collapse;font-size:13px';
+    var head = ['Aksi', 'Total', 'Server', 'Tunggu', 'Sheet', 'Memo', 'Buka SS'];
+    var tr = document.createElement('tr'); head.forEach(function (h) { var th = mk('th', '', h); th.style.cssText = 'text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)'; tr.appendChild(th); }); tb.appendChild(tr);
+    rows.forEach(function (x) {
+      var r = document.createElement('tr');
+      [x.a + (x.ok ? '' : ' ✗'), x.rt + ' ms', x.sv == null ? '-' : x.sv + ' ms', x.wait == null ? '-' : x.wait + ' ms', x.sh, x.hit == null ? '-' : x.hit, x.open == null ? '-' : x.open + ' ms'].forEach(function (v) {
+        var td = mk('td', '', String(v)); td.style.cssText = 'padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap'; r.appendChild(td);
+      });
+      tb.appendChild(r);
+    });
+    box.appendChild(tb);
+  }
+  $('btnOdPerf').onclick = function () { renderPerf(); show('v-perf'); };
+  $('btnPrCopy').onclick = function () {
+    var L = ['Laporan kecepatan (b=baca, t=tulis)', 'aksi | total | server | tunggu | sheet | memo | bukaSS'];
+    perfLines().forEach(function (x) { L.push([x.a, x.rt, x.sv, x.wait, x.sh, x.hit, x.open].join(' | ')); });
+    DC.copyText(L.join('\n'), 'Laporan tersalin');
+  };
 
   // ----- tanggal WITA -----
   function wymd(off) {
@@ -330,6 +370,7 @@ dcModule('OrdersView', function () {
       list = d.orders; reqs = d.requests || []; alerts = d.alerts || [];
       if (!keepPage) page = 0;
       renderAlerts(); renderCards(d.summary); startTick(); renderList();
+      if (DC.isEditor() && DC.prefetchForm) setTimeout(function () { DC.prefetchForm(true); }, 900);
     }
     if (hit) apply(hit, !!quiet); else if (!quiet) showLoading($('odList'));
     show('v-ord');

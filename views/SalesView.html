@@ -531,12 +531,27 @@ dcModule('SalesView', function () {
   }
   $('slNoKm').onchange = function () { recalc(); };
 
+  // Data form (paket, pelanggan, tarif) disimpan di browser: form terbuka seketika, lalu disegarkan diam-diam.
+  var fdCache = null, fdAt = 0, fdBusy = null;
+  DC.prefetchForm = function (soft) {
+    if (fdBusy) return fdBusy;
+    if (soft && fdCache && Date.now() - fdAt < 120000) return Promise.resolve();
+    fdBusy = call('orders.formData', {}, { quiet: true }).then(function (r) {
+      fdBusy = null; if (r && r.ok) { fdCache = r.data; fdAt = Date.now(); } return r;
+    });
+    return fdBusy;
+  };
+  DC.dropFormCache = function () { fdCache = null; };
   DC.openNewOrder = async function (preset) {
     $('slNoMsg').textContent = '';
     $('slNoBody').classList.add('hidden');
-    showLoading($('slNoLoad'), 'Menyiapkan form...');
+    var warm = fdCache && Date.now() - fdAt < 600000 ? fdCache : null;
+    if (!warm) showLoading($('slNoLoad'), 'Menyiapkan form...');
     show('v-ordnew');
-    var r = await call('orders.formData');
+    var r;
+    if (warm) { r = { ok: true, data: warm }; DC.prefetchForm(); }
+    else r = await (fdBusy || call('orders.formData'));
+    if (r.ok && !warm) { fdCache = r.data; fdAt = Date.now(); }
     $('slNoLoad').textContent = '';
     if (!r.ok) { handleErr(r, 'slNoMsg'); return; }
     partnerCust = r.data.partner_customer || null; pk = r.data.packages; cust = r.data.customers; fees = r.data.fees; sources = r.data.sources; partnerCfg = r.data.partner;

@@ -272,7 +272,7 @@
   var TITLES = {
     'v-login': 'Masuk', 'v-change': 'Ganti Password', 'v-home': 'Menu Utama', 'v-users': 'Kelola Pengguna', 'v-form': 'Pengguna',
     'v-ord': 'Pesanan', 'v-orddetail': 'Detail Pesanan', 'v-ordnew': 'Pesanan Baru', 'v-ordedit': 'Edit Pesanan', 'v-weigh': 'Timbang', 'v-reason': 'Konfirmasi',
-    'v-cust': 'Pelanggan', 'v-custform': 'Pelanggan', 'v-ai': 'Asisten AI', 'v-reqs': 'Permintaan Izin', 'v-log': 'Log Aktivitas',
+    'v-cust': 'Pelanggan', 'v-custform': 'Pelanggan', 'v-ai': 'Asisten AI', 'v-reqs': 'Permintaan Izin', 'v-log': 'Log Aktivitas', 'v-perf': 'Kecepatan',
     'v-set': 'Pengaturan', 'v-pkg': 'Paket & Harga', 'v-pkgform': 'Paket', 'v-pkghist': 'Riwayat Harga', 'v-biz': 'Data Bisnis', 'v-fee': 'Tarif Antar',
     'v-receipt': 'Nota', 'v-export': 'Ekspor', 'v-logo': 'Logo', 'v-confirm': 'Konfirmasi', 'v-result': 'Hasil', 'v-setpw': 'Atur Password'
   };
@@ -364,9 +364,17 @@
         .then(function (res) { return res.json(); })
         .then(function (j) { clearTimeout(t); return j; }, function (e) { clearTimeout(t); throw e; });
     }
+    var t0 = performance.now();
     return once().catch(function (e) { if (!isRead) throw e; return once(); })
       .catch(function () { return NET; })
-      .then(function (r) { if (!quiet) busyOff(); return r; });
+      .then(function (r) {
+        if (!quiet) busyOff();
+        // pengukur kecepatan (layar Owner: Menu > Kecepatan)
+        try { var P = window.DC_PERF = window.DC_PERF || []; P.unshift({ a: action, rt: Math.round(performance.now() - t0), t: r && r._t, ok: !!(r && r.ok), at: Date.now() }); if (P.length > 60) P.length = 60; } catch (e) {}
+        // data form pesanan baru bergantung pada paket, tarif, dan pelanggan: buang salinan lama bila ada perubahan
+        if (r && r.ok && /^(packages|fees|settings|customers)\.(?!list|history|get)/.test(action) && window.DC && DC.dropFormCache) DC.dropFormCache();
+        return r;
+      });
   }
 
   function handleErr(r, msgId) {
@@ -662,7 +670,7 @@
   })();
 
   // ---------- Pembaruan: tiap 30 menit dan saat kembali ke aplikasi, cek apakah ada versi baru ----------
-  var CLIENT_BUILD = '20261209-23';
+  var CLIENT_BUILD = '20261209-24';
   (function () {
     var lastChk = 0;
     async function chk() {
@@ -712,7 +720,7 @@
 // Memuat semua bagian aplikasi (views/*.html) paralel; tiap file di-cache per versi (?v=) jadi buka kedua kali instan.
 (function () {
   var MODS = ['SettingsView', 'SalesView', 'OrdersView', 'ReceiptView', 'ExportView', 'FeesView', 'LogoView'];
-  var V = window.DC_BUILD || '20261209-23';
+  var V = window.DC_BUILD || '20261209-24';
   function get(n) {
     return fetch('views/' + n + '.html?v=' + V).then(function (r) { if (!r.ok) throw new Error(n); return r.text(); }).catch(function () { (window.DC_MISSING = window.DC_MISSING || []).push(n); return ''; });
   }
