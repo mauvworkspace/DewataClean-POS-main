@@ -5,17 +5,19 @@
   #dcToast { position:fixed; left:50%; bottom:88px; transform:translate(-50%, 14px); background:#2f2750; color:#fff; padding:10px 18px; border-radius:999px; font-weight:700; font-size:14px; box-shadow:0 8px 22px rgba(47,39,80,.4); opacity:0; pointer-events:none; transition:opacity .2s ease, transform .2s ease; z-index:200; }
   #dcToast.show { opacity:1; transform:translate(-50%, 0); }
 
-  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px; }
-  .sc { background:var(--brand3); border-radius:18px; padding:14px; }
+  .cards { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin-bottom:12px; }
+  .cards .sc:nth-child(1):nth-last-child(5) { grid-column:span 2; }   /* admin: 5 kartu = 2+1 lalu 3 */
+  .sc { background:var(--brand3); border-radius:14px; padding:8px 11px; min-width:0; }
   .sc.hl { background:var(--brand2); }
   .sc.hl .l, .sc.hl .v, .sc.hl .s { color:#fff; }
   .sc.warn { background:#FFF0D9; box-shadow:inset 5px 0 0 #E8890C; }
   .sc.warn .l, .sc.warn .s { color:#8A5410; }
   .sc.warn .v { color:#C25E00; }
   .sc.warn.sel { outline:3px solid #E8890C; }
-  .sc .l { font-size:12px; color:var(--muted); }
-  .sc .v { font-size:19px; font-weight:700; color:var(--brand); margin-top:2px; }
-  .sc .s { font-size:12px; color:var(--muted); margin-top:2px; }
+  .sc .l { font-size:11px; color:var(--muted); }
+  .sc .v { font-size:16px; font-weight:700; color:var(--brand); margin-top:1px; white-space:nowrap; }
+  @media (max-width:520px) { .sc .v { font-size:13.5px; } .sc { padding:7px 8px; } }
+  .sc .s { font-size:10.5px; color:var(--muted); margin-top:1px; line-height:1.25; }
   .fgrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(250px,auto); gap:8px; }
   .fgrid select { text-overflow:clip; }
   @media (max-width:640px) { .fgrid { grid-template-columns:1fr; } }
@@ -76,7 +78,7 @@
   .rngbar .rdates .muted { flex:none; }
   .rngbar .rdates button { flex:none; white-space:nowrap; }
   /* daftar pesanan 2 kolom di layar lebar */
-  @media (min-width:900px) { #odList { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:4px 18px; } #odList > p { grid-column:1 / -1; } .cards { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
+  @media (min-width:900px) { #odList { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:4px 18px; } #odList > p { grid-column:1 / -1; } }
   /* popup detail pesanan */
   #odModal { position:fixed; inset:0; z-index:60; display:none; overflow-y:auto; padding:32px 14px 48px; background:rgba(34,25,66,.46); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px); opacity:0; transition:opacity .24s ease; overscroll-behavior:contain; }
   #odModal.open { display:block; } #odModal.show { opacity:1; }
@@ -367,6 +369,33 @@ dcModule('OrdersView', function () {
     var q = homeQuery(), key = JSON.stringify(q), uid = state.user && state.user.user_id;
     return call('orders.home', q, { quiet: true }).then(function (r) { if (r && r.ok) homeCache[key] = { data: r.data, uid: uid }; });
   };
+  function applyHome(d, keepPage) {
+    list = d.orders; reqs = d.requests || []; alerts = d.alerts || [];
+    if (!keepPage) page = 0;
+    renderAlerts(); renderCards(d.summary); startTick(); renderList();
+    if (DC.isEditor() && DC.prefetchForm) setTimeout(function () { DC.prefetchForm(true); }, 900);
+  }
+  // Sinkron otomatis: selama daftar Pesanan terbuka, cek data baru tiap 10 detik dan saat kembali ke tab.
+  // Daftar hanya digambar ulang kalau isinya berubah, dan posisi gulir dijaga.
+  var syncBusy = false, syncGen = 0;
+  async function syncTick() {
+    if (syncBusy || document.hidden || !state.user || $('v-ord').classList.contains('hidden')) return;
+    syncBusy = true;
+    try {
+      var q = homeQuery(), key = JSON.stringify(q), uid = state.user.user_id, gen = syncGen;
+      var r = await call('orders.home', q, { quiet: true });
+      if (!r || !r.ok || gen !== syncGen || JSON.stringify(homeQuery()) !== key || $('v-ord').classList.contains('hidden')) return;
+      var sig = JSON.stringify(r.data), old = homeCache[key];
+      if (old && old.uid === uid && old.sig === sig) return;
+      homeCache[key] = { data: r.data, uid: uid, sig: sig };
+      var y = window.scrollY || 0;
+      applyHome(r.data, true);
+      window.scrollTo(0, y);
+    } finally { syncBusy = false; }
+  }
+  setInterval(syncTick, 10000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) syncTick(); });
+  window.addEventListener('focus', function () { syncTick(); });
   var homeCache = {};   // hasil terakhir per kueri: tampil seketika, lalu disegarkan diam-diam
   DC.openOrders = async function (msg, quiet) {
     buildFilter();
@@ -376,18 +405,13 @@ dcModule('OrdersView', function () {
     $('odOwnerTools').classList.toggle('hidden', !DC.isOwner());
     var q = homeQuery();
     var key = JSON.stringify(q), hit = homeCache[key] && homeCache[key].uid === (state.user && state.user.user_id) ? homeCache[key].data : null;
-    function apply(d, keepPage) {
-      list = d.orders; reqs = d.requests || []; alerts = d.alerts || [];
-      if (!keepPage) page = 0;
-      renderAlerts(); renderCards(d.summary); startTick(); renderList();
-      if (DC.isEditor() && DC.prefetchForm) setTimeout(function () { DC.prefetchForm(true); }, 900);
-    }
+    var apply = applyHome;
     if (hit) apply(hit, !!quiet); else if (!quiet) showLoading($('odList'));
     show('v-ord');
     var r = await call('orders.home', q, { quiet: !!hit || !!quiet });   // daftar + ringkasan + permintaan + pemberitahuan dalam satu panggilan
     if (!r.ok) { if (!hit) $('odList').textContent = ''; handleErr(r, 'odMsg'); return; }
     if (JSON.stringify(q) !== key) return;
-    homeCache[key] = { data: r.data, uid: state.user && state.user.user_id };
+    homeCache[key] = { data: r.data, uid: state.user && state.user.user_id, sig: JSON.stringify(r.data) };
     if (hit && $('v-ord').classList.contains('hidden')) return;
     apply(r.data, !!hit || !!quiet);
   };

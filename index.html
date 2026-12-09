@@ -678,8 +678,8 @@
     tick(); setInterval(tick, 1000);
   })();
 
-  // ---------- Pembaruan: tiap 30 menit dan saat kembali ke aplikasi, cek apakah ada versi baru ----------
-  var CLIENT_BUILD = '20261209-31';
+  // ---------- Pembaruan: tiap 5 menit dan saat kembali ke aplikasi, cek apakah ada versi baru ----------
+  var CLIENT_BUILD = '20261209-32';
   (function () {
     var lastChk = 0;
     async function chk() {
@@ -706,12 +706,12 @@
       }
     }
     setTimeout(chk, 6000);
-    setInterval(chk, 18e5);
+    setInterval(chk, 3e5);
     // Pemanasan server: Apps Script yang "tidur" butuh 1-3 detik untuk bangun. Ping ringan membuatnya tetap siaga selama aplikasi terbuka.
     function warm() { if (!document.hidden) call('app.version', {}, { quiet: true }); }
     warm();
     setInterval(warm, 24e4);
-    document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - lastChk >= 18e5) chk(); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - lastChk >= 3e5) chk(); });
   })();
 
   // ---------- Awal ----------
@@ -729,7 +729,7 @@
 // Memuat semua bagian aplikasi (views/*.html) paralel; tiap file di-cache per versi (?v=) jadi buka kedua kali instan.
 (function () {
   var MODS = ['SettingsView', 'SalesView', 'OrdersView', 'ReceiptView', 'ExportView', 'FeesView', 'LogoView'];
-  var V = window.DC_BUILD || '20261209-31';
+  var V = window.DC_BUILD || '20261209-32';
   function get(n) {
     return fetch('views/' + n + '.html?v=' + V).then(function (r) { if (!r.ok) throw new Error(n); return r.text(); }).catch(function () { (window.DC_MISSING = window.DC_MISSING || []).push(n); return ''; });
   }
