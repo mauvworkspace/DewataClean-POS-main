@@ -16,7 +16,24 @@
   .sc.warn.sel { outline:3px solid #E8890C; }
   .sc .l { font-size:11px; color:var(--muted); }
   .sc .v { font-size:16px; font-weight:700; color:var(--brand); margin-top:1px; white-space:nowrap; }
-  @media (max-width:520px) { .sc .v { font-size:13.5px; } .sc { padding:7px 8px; } }
+  @media (max-width:520px) {
+    #odCards { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    #odCards .sc:last-child:nth-child(odd) { grid-column:1 / -1; }
+    #odPmCards { gap:6px; }
+    #odPmCards .sc { padding:7px 8px; } #odPmCards .sc .v { font-size:13px; } #odPmCards .sc .l, #odPmCards .sc .s { font-size:10px; }
+    .sc .v { font-size:15px; } .sc { padding:8px 10px; }
+    .odrow .utop { flex-direction:column; gap:8px; }
+    .odrow .utop > div:last-child { text-align:left; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+    .odrow { padding:12px; }
+    #v-ord > .bar { flex-wrap:nowrap; gap:8px; }
+    #v-ord > .bar h2 { font-size:20px; margin:0; }
+    #v-ord > .bar .acts { flex-wrap:nowrap; gap:6px; margin-left:auto; }
+    #v-ord > .bar .acts button { white-space:nowrap; padding-left:12px; padding-right:12px; }
+    .rngbar input[type=date] { flex:1 1 135px; max-width:none; font-size:13px; padding:9px 4px; }
+    .rngbar .rdates { flex-wrap:wrap; }
+  }
+  .odrow, .odrow .utop > div { min-width:0; }
+  .odrow a, .odrow .tline, .odrow .ocode { overflow-wrap:anywhere; word-break:break-word; }
   .sc .s { font-size:10.5px; color:var(--muted); margin-top:1px; line-height:1.25; }
   .fgrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(250px,auto); gap:8px; }
   .fgrid select { text-overflow:clip; }

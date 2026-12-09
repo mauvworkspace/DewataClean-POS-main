@@ -124,7 +124,14 @@
   #clk small { font-size:10px; opacity:.85; line-height:1; letter-spacing:.04em; }
   #clk i { font-style:normal; font-size:10px; opacity:.85; line-height:1; }
   #clk .wita { background:var(--brand); } #clk .wib { background:#0f7c7c; }
-  @media (max-width:480px) { #clk span { font-size:16px; } #clk i { display:none; } }
+  @media (max-width:480px) {
+    #clk { left:6px; bottom:6px; flex-direction:row; gap:4px; }
+    #clk div { padding:3px 7px 3px 5px; gap:5px; border-radius:11px; opacity:.93; }
+    #clk b { font-size:9px; min-width:0; padding:2px 5px; }
+    #clk span { font-size:13px; } #clk i, #clk small { display:none; }
+    .wrap { padding-bottom:70px; }
+  }
+  html, body { overflow-x:hidden; }
   .busy { position:fixed; inset:0; z-index:50; background:rgba(252,248,246,.78); display:flex; align-items:center; justify-content:center; }
   .busy .loader { background:#fff; border:1.5px solid var(--line); border-radius:24px; padding:34px 44px; box-shadow:0 12px 40px rgba(57,48,99,.15); }
   .busy .loader .dots i { width:28px; height:28px; }
@@ -679,7 +686,7 @@
   })();
 
   // ---------- Pembaruan: tiap 5 menit dan saat kembali ke aplikasi, cek apakah ada versi baru ----------
-  var CLIENT_BUILD = '20261209-34';
+  var CLIENT_BUILD = '20261209-37';
   (function () {
     var lastChk = 0;
     async function chk() {
@@ -729,7 +736,7 @@
 // Memuat semua bagian aplikasi (views/*.html) paralel; tiap file di-cache per versi (?v=) jadi buka kedua kali instan.
 (function () {
   var MODS = ['SettingsView', 'SalesView', 'OrdersView', 'ReceiptView', 'ExportView', 'FeesView', 'LogoView'];
-  var V = window.DC_BUILD || '20261209-34';
+  var V = window.DC_BUILD || '20261209-37';
   function get(n) {
     return fetch('views/' + n + '.html?v=' + V).then(function (r) { if (!r.ok) throw new Error(n); return r.text(); }).catch(function () { (window.DC_MISSING = window.DC_MISSING || []).push(n); return ''; });
   }

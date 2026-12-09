@@ -196,13 +196,13 @@ dcModule('ExportView', function () {
   DC.reportSheets = reportSheets;
 
   // ---------- Tampilan di dasbor (hanya Owner) ----------
-  var wrap = mk('div'); wrap.style.cssText = 'display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:12px';
+  var wrap = mk('div'); wrap.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px';
   var sel = document.createElement('select'); sel.id = 'exPeriod';
   [['month', 'Bulan ini'], ['today', 'Hari ini'], ['all', 'Semua pesanan']].forEach(function (p) {
     var op = document.createElement('option'); op.value = p[0]; op.textContent = 'Ekspor: ' + p[1]; sel.appendChild(op);
   });
   var btn = mk('button', 'sm', 'Ekspor ke Excel (.xlsx)'); btn.id = 'exBtn'; btn.type = 'button';
-  wrap.appendChild(sel); wrap.appendChild(btn);
+  sel.style.cssText = 'flex:1 1 170px;width:auto;min-width:0'; btn.style.cssText = 'flex:1 1 auto'; wrap.appendChild(sel); wrap.appendChild(btn);
   var msg = mk('div', 'msg'); msg.id = 'exMsg'; msg.style.cssText = 'margin:-6px 0 8px;color:var(--sage)';
   box.appendChild(wrap); box.appendChild(msg);
 
