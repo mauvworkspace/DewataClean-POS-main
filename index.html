@@ -20,7 +20,31 @@
   }
   * { box-sizing:border-box; }
   body { margin:0; font-family:Outfit,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; line-height:1.45; }
-  .wrap { max-width:640px; margin:0 auto; padding:28px 16px; }
+  .wrap { max-width:640px; margin:0 auto; padding:28px 16px; transition:max-width .28s ease; }
+  .wrap.wide { max-width:1080px; }
+  @media (min-width:1100px) { .wrap.wide { padding-left:28px; padding-right:28px; } }
+  /* ---- Menu utama: ubin berwarna ---- */
+  #v-home:not(.hidden) { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  #v-home > h2, #v-home > .pill, #v-home > p, #v-home > .hello { grid-column:1 / -1; }
+  #v-home .hello { display:flex; align-items:center; gap:14px; padding:4px 2px 2px; }
+  #v-home .av { width:52px; height:52px; border-radius:50%; background:linear-gradient(135deg,#7b6bb0,#3b2f63); color:#fff; display:flex; align-items:center; justify-content:center; font-size:22px; font-weight:800; flex:none; box-shadow:0 6px 14px rgba(59,47,99,.28); }
+  #v-home .hello h2 { margin:0; font-size:22px; } #v-home .hello .pill { margin:4px 0 0; }
+  #v-home .hint { grid-column:1 / -1; margin:6px 2px 2px; color:var(--muted); font-size:14px; }
+  #v-home button.tile { display:flex; flex-direction:column; align-items:flex-start; justify-content:space-between; gap:14px; width:auto; min-height:112px; margin:0; padding:16px 16px 14px; border-radius:22px; text-align:left; font-size:17px; border:0; transition:transform .15s ease, box-shadow .15s ease; }
+  #v-home button.tile:hover { transform:translateY(-2px); }
+  #v-home button.tile:active { transform:scale(.97); }
+  #v-home button.tile .hi { width:44px; height:44px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:24px; background:rgba(255,255,255,.65); }
+  #v-home button.tile .ht { font-weight:800; line-height:1.15; }
+  #v-home button.tile .hs { font-size:12px; font-weight:500; opacity:.75; margin-top:2px; display:block; }
+  #v-home .t-ord { grid-column:1 / -1; flex-direction:row; align-items:center; min-height:96px; background:linear-gradient(135deg,#ffe29a,#fbc95a); color:#4a3500; box-shadow:0 10px 22px rgba(251,201,90,.45); }
+  #v-home .t-ord .hi { width:54px; height:54px; font-size:28px; border-radius:18px; }
+  #v-home .t-cust { background:linear-gradient(135deg,#e6dcf8,#cdbdf0); color:#3b2f63; box-shadow:0 8px 18px rgba(123,107,176,.25); }
+  #v-home .t-usr { background:linear-gradient(135deg,#d8f2e3,#b5e6c9); color:#14583a; box-shadow:0 8px 18px rgba(27,127,75,.18); }
+  #v-home .t-set { grid-column:1 / -1; flex-direction:row; align-items:center; min-height:92px; background:linear-gradient(135deg,#ffe3d1,#ffc9a8); color:#7a3510; box-shadow:0 8px 18px rgba(232,89,12,.18); }
+  #v-home button.t-pw, #v-home button.t-out { flex-direction:row; align-items:center; justify-content:center; min-height:54px; padding:12px; gap:10px; border-radius:16px; font-size:15px; }
+  #v-home button.t-pw .hi, #v-home button.t-out .hi { width:auto; height:auto; background:none; font-size:18px; }
+  #v-home button.t-pw { background:#fff; color:var(--brand2); border:2px solid var(--line2); box-shadow:none; margin-top:6px; }
+  #v-home .t-out { background:#FBE3E0; color:#a32a1d; box-shadow:none; margin-top:6px; }
   .brand h1 { margin:0; font-size:22px; line-height:1.15; font-weight:700; color:var(--brand); }
   .brand { display:flex; align-items:center; gap:12px; background:#fff; border-bottom:4px solid var(--accent); border-radius:22px; box-shadow:0 4px 18px rgba(59,47,99,.08); padding:12px 16px; margin-bottom:16px; }
   .brand img { height:48px; width:auto; max-width:none; display:block; flex:none; order:-1; }
@@ -98,7 +122,7 @@
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" id="dcWrap">
   <div class="topbar"><button id="dcBack" class="back hidden" type="button">&#8249; Kembali</button></div>
   <div class="brand"><img id="dcLogo" class="hidden" alt="Dewata Clean Laundry"><div><div id="roleBadge" class="rolebadge hidden"></div><h1 id="dcTitle">Dewata Clean Laundry</h1><p>Kasir laundry express 24 jam, Bali</p></div></div>
   <div id="dcBanner" class="banner hidden"></div>
@@ -128,9 +152,8 @@
   </div>
 
   <div id="v-home" class="card hidden">
-    <h2 id="hName"></h2>
-    <span id="hRole" class="pill"></span>
-    <p class="muted" style="margin-top:14px">Pilih menu di bawah ini.</p>
+    <div class="hello"><div class="av" id="hAv">?</div><div><h2 id="hName"></h2><span id="hRole" class="pill"></span></div></div>
+    <p class="hint">Pilih menu di bawah ini.</p>
     <button id="btnUsers" class="hidden">Kelola Pengguna</button>
     <button id="btnGoChange" class="ghost">Ganti password</button>
     <button id="btnLogout">Keluar</button>
@@ -211,14 +234,23 @@
     b.classList.toggle('hidden', !on);
     if (on) { var r = u.role; b.className = 'rolebadge ' + r; b.textContent = r === 'owner' ? 'OWNER' : r === 'admin' ? 'ADMIN' : r === 'cs' ? 'CS' : r === 'kurir' ? 'KURIR' : String(r).toUpperCase(); }
   }
-  function show(id) { paintRole(); VIEWS.forEach(function (v) { $(v).classList.toggle('hidden', v !== id); }); updateBack(id); $('clk').classList.toggle('hidden', id === 'v-login' || id === 'loading'); window.scrollTo(0, 0); }
+  var WIDE_VIEWS = ['v-ord', 'v-orddetail', 'v-cust', 'v-users', 'v-pkg', 'v-log', 'v-reqs'];
+  function show(id) {
+    paintRole();
+    VIEWS.forEach(function (v) { $(v).classList.toggle('hidden', v !== id); });
+    if (id === 'v-orddetail') $('v-ord').classList.remove('hidden');   // daftar tetap terlihat di belakang popup detail
+    $('dcWrap').classList.toggle('wide', WIDE_VIEWS.indexOf(id) >= 0);
+    updateBack(id);
+    $('clk').classList.toggle('hidden', id === 'v-login' || id === 'loading');
+    if (window.DC_MODAL) window.DC_MODAL(id === 'v-orddetail'); else window.scrollTo(0, 0);
+  }
 
   // ---------- Tombol Kembali (pojok kiri atas) ----------
   // Setiap layar memakai tombol "Kembali/Batal" miliknya sendiri, jadi perilakunya selalu sama.
   var BACK_BTN = {
     'v-users': 'btnUsersBack', 'v-form': 'btnFormBack', 'v-confirm': 'btnConfirmNo',
     'v-cust': 'btnSlCustBack', 'v-custform': 'btnSlCfBack', 'v-ordnew': 'btnSlNoBack',
-    'v-orddetail': 'btnOdDBack', 'v-ordedit': 'btnOdEdBack', 'v-reason': 'btnOdRsBack',
+    'v-ordedit': 'btnOdEdBack', 'v-reason': 'btnOdRsBack',
     'v-set': 'btnSetBack', 'v-fee': 'btnFeeBack', 'v-pkg': 'btnPkgBack', 'v-pkgform': 'btnPfBack', 'v-pkghist': 'btnPhBack', 'v-biz': 'btnBzBack'
   };
   var backTarget = null;
@@ -311,14 +343,37 @@
     show('v-login');
   }
 
+  // Menu utama: tiap tombol dijadikan ubin berwarna beserta ikon (penanganan klik tetap milik tombol aslinya).
+  var TILE = {
+    'Pesanan': ['t-ord', '🧺', 'Daftar, timbang, bayar, selesai'], 'Pelanggan': ['t-cust', '👥', 'Data & riwayat'],
+    'Kelola Pengguna': ['t-usr', '🛡️', 'Akun Admin, CS, Kurir'], 'Kelola Kurir': ['t-usr', '🛡️', 'Akun kurir'],
+    'Pengaturan': ['t-set', '⚙️', 'Paket, tarif, bisnis'], 'Ganti password': ['t-pw', '🔑', ''], 'Keluar': ['t-out', '🚪', '']
+  };
+  function decorateHome() {
+    [].slice.call($('v-home').children).forEach(function (b) {
+      if (b.tagName !== 'BUTTON') return;
+      var lab = b.querySelector('.ht') ? b.querySelector('.ht').textContent : b.textContent.trim(), d = TILE[lab];
+      if (!d) return;
+      b.className = b.className.replace(/\b(tile|t-[a-z]+|ghost|cta)\b/g, '').trim() + ' tile ' + d[0] + (b.classList.contains('hidden') ? ' hidden' : '');
+      b.className = b.className.replace(/\s+/g, ' ').replace(/( hidden)+/g, ' hidden');
+      b.textContent = '';
+      var ic = document.createElement('span'); ic.className = 'hi'; ic.textContent = d[1];
+      var tx = document.createElement('span'), t1 = document.createElement('span'); t1.className = 'ht'; t1.textContent = lab; tx.appendChild(t1);
+      if (d[2]) { var t2 = document.createElement('span'); t2.className = 'hs'; t2.textContent = d[2]; tx.appendChild(t2); }
+      b.appendChild(ic); b.appendChild(tx);
+    });
+  }
+
   // Menu utama (tombol-tombol)
   function goHome() {
     $('hName').textContent = state.user.full_name;
+    $('hAv').textContent = String(state.user.full_name || '?').trim().charAt(0).toUpperCase();
     $('hRole').textContent = (ROLE[state.user.role] || state.user.role).toUpperCase();
     var canManage = ['owner', 'admin'].indexOf(state.user.role) >= 0;
     $('btnUsers').classList.toggle('hidden', !canManage);
     $('btnUsers').textContent = state.user.role === 'owner' ? 'Kelola Pengguna' : 'Kelola Kurir';
     HOME_HOOKS.forEach(function (f) { f(); });
+    decorateHome();
     show('v-home');
   }
 
@@ -547,7 +602,7 @@
   })();
 
   // ---------- Pembaruan: tiap 30 menit dan saat kembali ke aplikasi, cek apakah ada versi baru ----------
-  var CLIENT_BUILD = '20261209-6';
+  var CLIENT_BUILD = '20261209-8';
   (function () {
     var lastChk = 0;
     async function chk() {
@@ -582,7 +637,7 @@
 // Memuat semua bagian aplikasi (views/*.html) paralel; tiap file di-cache per versi (?v=) jadi buka kedua kali instan.
 (function () {
   var MODS = ['SettingsView', 'SalesView', 'OrdersView', 'ReceiptView', 'ExportView', 'FeesView', 'LogoView'];
-  var V = window.DC_BUILD || '20261209-6';
+  var V = window.DC_BUILD || '20261209-8';
   function get(n) {
     return fetch('views/' + n + '.html?v=' + V).then(function (r) { if (!r.ok) throw new Error(n); return r.text(); }).catch(function () { (window.DC_MISSING = window.DC_MISSING || []).push(n); return ''; });
   }

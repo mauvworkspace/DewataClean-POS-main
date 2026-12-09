@@ -48,8 +48,22 @@
   .tag-pu { background:#FFE3D1; color:#a8460f; } .tag-do { background:#DDF3E6; color:#1b7f4b; }
   .odrow strong:first-child { color:var(--brand); }
   .chipw { display:inline-block; background:#FFF1C9; color:var(--warn); padding:2px 9px; border-radius:99px; font-size:11px; font-weight:700; margin-top:4px; }
-  .rngbar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:10px; }
-  .rngbar input[type=date] { width:auto; margin:0; }
+  .rngbar { display:flex; flex-wrap:wrap; gap:8px 6px; align-items:center; margin-bottom:12px; }
+  .rngbar input[type=date] { width:auto; margin:0; min-width:0; flex:1 1 140px; max-width:190px; padding:9px 10px; font-size:15px; }
+  .rngbar .rdates { display:flex; align-items:center; gap:8px; flex-wrap:nowrap; flex:1 1 auto; min-width:0; }
+  .rngbar .rdates .muted { flex:none; }
+  .rngbar .rdates button { flex:none; white-space:nowrap; }
+  /* daftar pesanan 2 kolom di layar lebar */
+  @media (min-width:900px) { #odList { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:4px 18px; } #odList > p { grid-column:1 / -1; } .cards { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
+  /* popup detail pesanan */
+  #odModal { position:fixed; inset:0; z-index:60; display:none; overflow-y:auto; padding:32px 14px 48px; background:rgba(34,25,66,.46); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px); opacity:0; transition:opacity .24s ease; overscroll-behavior:contain; }
+  #odModal.open { display:block; } #odModal.show { opacity:1; }
+  #odModal > .card { position:relative; max-width:760px; margin:0 auto; border-radius:26px; padding:26px 24px 22px; transform:translateY(26px) scale(.965); opacity:.6; transition:transform .3s cubic-bezier(.2,.9,.25,1), opacity .24s ease; box-shadow:0 28px 70px rgba(25,16,60,.38); }
+  #odModal.show > .card { transform:none; opacity:1; }
+  #odModal .odm-x { position:sticky; top:0; float:right; z-index:3; width:38px; height:38px; margin:-8px -6px 0 8px; padding:0; border-radius:50%; background:var(--brand3); color:var(--brand); font-size:18px; font-weight:800; display:flex; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 2px 8px rgba(59,47,99,.2); transition:transform .15s ease, background .15s; }
+  #odModal .odm-x:hover { background:#dccff5; transform:rotate(90deg); }
+  body.dcnoscroll { overflow:hidden; }
+  @media (prefers-reduced-motion:reduce) { #odModal, #odModal > .card { transition:none; } }
   .rngbar button.on { background:var(--brand2); color:#fff; }
   .pager { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:12px; }
   .alertb { background:#FFF1C9; color:var(--warn); border:1px solid #F1D98A; border-radius:14px; padding:12px 14px; font-size:14px; margin-bottom:10px; }
@@ -207,7 +221,30 @@ dcModule('OrdersView', function () {
   bOrd.onclick = function () { DC.openOrders(); };
   $('btnOdMenu').onclick = function () { goHome(); };
   $('btnOdNew').onclick = function () { DC.openNewOrder(null); };
-  $('btnOdDBack').onclick = function () { DC.openOrders(); };
+  $('btnOdDBack').onclick = function () { closeDetail(); };
+
+  // Detail pesanan tampil sebagai popup di atas daftar (tanpa pindah halaman), dengan transisi halus.
+  var odm = document.createElement('div'); odm.id = 'odModal';
+  document.body.appendChild(odm);
+  var dcard = $('v-orddetail'); odm.appendChild(dcard);
+  var oclose = document.createElement('button'); oclose.type = 'button'; oclose.className = 'odm-x'; oclose.setAttribute('aria-label', 'Tutup'); oclose.textContent = '✕';
+  dcard.insertBefore(oclose, dcard.firstChild);
+  oclose.onclick = function () { closeDetail(); };
+  odm.addEventListener('mousedown', function (e) { if (e.target === odm) closeDetail(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('v-orddetail').classList.contains('hidden')) closeDetail(); });
+  var mOpen = false, mTimer = null;
+  window.DC_MODAL = function (on) {
+    if (on === mOpen) { if (on) return; window.scrollTo(0, 0); return; }
+    mOpen = on; clearTimeout(mTimer);
+    if (on) {
+      odm.classList.add('open'); odm.scrollTop = 0; document.body.classList.add('dcnoscroll');
+      requestAnimationFrame(function () { requestAnimationFrame(function () { odm.classList.add('show'); }); });
+    } else {
+      odm.classList.remove('show'); document.body.classList.remove('dcnoscroll');
+      mTimer = setTimeout(function () { odm.classList.remove('open'); }, 260);
+    }
+  };
+  function closeDetail() { DC.openOrders('', true); }
   $('btnRqBack').onclick = function () { DC.openOrders(); };
   $('btnLgBack').onclick = function () { DC.openOrders(); };
 
@@ -231,26 +268,32 @@ dcModule('OrdersView', function () {
     filter = 'all'; sel.value = 'all';
   }
 
-  DC.openOrders = async function (msg) {
+  var homeCache = {};   // hasil terakhir per kueri: tampil seketika, lalu disegarkan diam-diam
+  DC.openOrders = async function (msg, quiet) {
     buildFilter();
     $('odMsg').textContent = msg || '';
     $('btnOdNew').classList.toggle('hidden', !DC.isEditor());
     $('odExportBox').classList.toggle('hidden', !DC.isOwner());
     $('odOwnerTools').classList.toggle('hidden', !DC.isOwner());
-    showLoading($('odList'));
-    show('v-ord');
     var q = { deleted: filter === 'deleted' };
     if (DC.isOwner()) { if (rng.mode === 'all') q.all = true; else if (rng.mode === 'range') { q.from = rng.from; q.to = rng.to; } }
     else if (rng.mode === 'range' && rng.from) q.date = rng.from;
-    var r = await call('orders.home', q);   // daftar + ringkasan + permintaan + pemberitahuan dalam satu panggilan
-    if (!r.ok) { $('odList').textContent = ''; handleErr(r, 'odMsg'); return; }
-    list = r.data.orders; reqs = r.data.requests || []; alerts = r.data.alerts || [];
-    page = 0;
-    renderAlerts();
-    renderCards(r.data.summary);
-    startTick();
-    renderList();
+    var key = JSON.stringify(q), hit = homeCache[key] && homeCache[key].uid === (state.user && state.user.user_id) ? homeCache[key].data : null;
+    function apply(d, keepPage) {
+      list = d.orders; reqs = d.requests || []; alerts = d.alerts || [];
+      if (!keepPage) page = 0;
+      renderAlerts(); renderCards(d.summary); startTick(); renderList();
+    }
+    if (hit) apply(hit, !!quiet); else if (!quiet) showLoading($('odList'));
+    show('v-ord');
+    var r = await call('orders.home', q, { quiet: !!hit || !!quiet });   // daftar + ringkasan + permintaan + pemberitahuan dalam satu panggilan
+    if (!r.ok) { if (!hit) $('odList').textContent = ''; handleErr(r, 'odMsg'); return; }
+    if (JSON.stringify(q) !== key) return;
+    homeCache[key] = { data: r.data, uid: state.user && state.user.user_id };
+    if (hit && $('v-ord').classList.contains('hidden')) return;
+    apply(r.data, !!hit || !!quiet);
   };
+  DC.dropHomeCache = function () { homeCache = {}; };
 
   function card(label, value, sub, hl) {
     var c = mk('div', 'sc' + (hl ? ' hl' : ''));
@@ -322,7 +365,7 @@ dcModule('OrdersView', function () {
       var t = document.createElement('input'); t.type = 'date'; t.value = s.selected_to || ''; t.setAttribute('aria-label', 'Sampai tanggal');
       var go = mk('button', 'sm', 'Terapkan'); go.type = 'button';
       go.onclick = function () { if (f.value) setRange('range', f.value, t.value || f.value); };
-      if (rng.mode !== 'all') { bar.appendChild(f); bar.appendChild(mk('span', 'muted', 's/d')); bar.appendChild(t); bar.appendChild(go); }
+      if (rng.mode !== 'all') { var rd = mk('div', 'rdates'); rd.appendChild(f); rd.appendChild(mk('span', 'muted', 's/d')); rd.appendChild(t); rd.appendChild(go); bar.appendChild(rd); }
     } else {
       var d = document.createElement('input'); d.type = 'date'; d.value = s.selected_from || ''; d.setAttribute('aria-label', 'Tanggal pemasukan');
       d.onchange = function () { if (d.value) setRange(d.value === today ? 'today' : 'range', d.value, d.value); };
@@ -486,6 +529,7 @@ dcModule('OrdersView', function () {
         right.appendChild(fb);
       }
       row.onclick = function () { DC.openDetail(o.order_id); };
+      row.onmouseenter = function () { prefetchDetail(o.order_id); }; row.ontouchstart = function () { prefetchDetail(o.order_id); };
       box.appendChild(row);
     });
     if (pages > 1) {
@@ -685,16 +729,28 @@ dcModule('OrdersView', function () {
   }
 
   // ================= DETAIL =================
+  var detCache = {}, detPre = {}, detOpenId = '';
+  function prefetchDetail(id) {
+    if (detPre[id] || (detCache[id] && Date.now() - detCache[id].t < 20000)) return;
+    detPre[id] = true;
+    call('orders.get', { order_id: id }, { quiet: true }).then(function (r) { detPre[id] = false; if (r && r.ok) detCache[id] = { t: Date.now(), data: r.data }; });
+  }
   DC.openDetail = async function (id) {
-    $('odDMsg').textContent = ''; showLoading($('odDBody'));
-    show('v-orddetail');
-    var r = await call('orders.get', { order_id: id });
-    if (!r.ok) { $('odDBody').textContent = ''; handleErr(r, 'odDMsg'); return; }
-    DC.showDetail(r.data, '');
+    $('odDMsg').textContent = '';
+    var c = detCache[id];
+    detOpenId = id;
+    if (c) DC.showDetail(c.data, ''); else { showLoading($('odDBody')); show('v-orddetail'); }
+    var r = await call('orders.get', { order_id: id }, { quiet: !!c });
+    if (!r.ok) { if (!c) $('odDBody').textContent = ''; handleErr(r, 'odDMsg'); return; }
+    var same = c && JSON.stringify(c.data) === JSON.stringify(r.data);
+    detCache[id] = { t: Date.now(), data: r.data };
+    if (detOpenId !== id || $('v-orddetail').classList.contains('hidden')) return;   // pengguna sudah pindah
+    if (!same) DC.showDetail(r.data, '');
   };
+  DC.dropDetailCache = function () { detCache = {}; homeCache = {}; };
 
   DC.showDetail = function (d, msg) {
-    cur = d;
+    cur = d; detOpenId = d.order.order_id; detCache[d.order.order_id] = { t: Date.now(), data: d };
     var o = d.order, p = d.payment, box = $('odDBody'); box.textContent = '';
     var paid = !!p && p.status === 'lunas';
     var cancelled = o.status === 'Dibatalkan';
