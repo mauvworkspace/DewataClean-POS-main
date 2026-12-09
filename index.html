@@ -635,10 +635,13 @@
       var r = await call('app.version', {}, { quiet: true });
       if (r && r.ok && r.data.build !== CLIENT_BUILD) {
         var tried = ''; try { tried = sessionStorage.getItem('dcReloaded') || ''; } catch (e) {}
-        var again = tried === r.data.build;   // sudah dimuat ulang tapi file website masih lama
-        $('nv').querySelector('span').textContent = again
-          ? 'Server sudah versi ' + r.data.build + ', tetapi file website masih ' + CLIENT_BUILD + '. Upload index.html + folder views terbaru ke GitHub.'
-          : 'Versi baru aplikasi tersedia.';
+        var again = tried === r.data.build;   // sudah dimuat ulang tapi versinya masih berbeda
+        var serverOld = r.data.build < CLIENT_BUILD;   // website lebih baru dari server Apps Script
+        $('nv').querySelector('span').textContent = serverOld
+          ? 'Website sudah versi ' + CLIENT_BUILD + ', tetapi server Apps Script masih ' + r.data.build + '. Tempel kode terbaru di Apps Script lalu Deploy > New version.'
+          : again
+            ? 'Server sudah versi ' + r.data.build + ', tetapi file website masih ' + CLIENT_BUILD + '. Upload index.html + folder views terbaru ke GitHub.'
+            : 'Versi baru aplikasi tersedia.';
         $('nvb').href = '#';
         $('nvb').onclick = async function () {
           try { sessionStorage.setItem('dcReloaded', r.data.build); } catch (e) {}
