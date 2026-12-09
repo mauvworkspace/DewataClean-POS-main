@@ -1,4 +1,6 @@
 <style>
+  .aiprev { margin:8px 0; } .aiprev img { max-width:100%; max-height:260px; border-radius:12px; border:1px solid var(--line,#ddd); display:block; margin-bottom:6px; }
+
   .clk { cursor:pointer; }
   .chip { display:flex; justify-content:space-between; align-items:center; gap:8px; background:var(--brand3); border-radius:10px; padding:10px 12px; margin-top:6px; }
   .chip button.sm { background:#fff; }
@@ -48,11 +50,13 @@
 
   <div id="v-ai" class="card hidden">
     <h2>✨ Isi otomatis dengan AI</h2>
-    <div class="muted">Tempel chat pelanggan atau lampirkan screenshot WhatsApp. AI mengisi form; periksa lagi sebelum disimpan.</div>
+    <div class="muted">Tempel chat pelanggan atau screenshot WhatsApp (Ctrl+V). AI mengisi form; periksa lagi sebelum disimpan.</div>
     <label for="slAiText">Teks chat</label>
     <textarea id="slAiText" rows="6" maxlength="4000" placeholder="Tempel chat di sini"></textarea>
     <label for="slAiImg">Screenshot (opsional)</label>
     <input id="slAiImg" type="file" accept="image/*">
+    <div id="slAiPrev" class="aiprev hidden"><img id="slAiPrevImg" alt="Screenshot"><button type="button" id="btnSlAiClr" class="ghost">Hapus gambar</button></div>
+    <div class="muted">Tips: tekan Ctrl+V di mana saja pada halaman ini untuk menempel screenshot, atau seret gambar ke sini.</div>
     <button id="btnSlAiGo">Baca dengan AI</button>
     <button id="btnSlAiBack" class="ghost">Batal</button>
     <div id="slAiMsg" class="msg"></div>
@@ -752,7 +756,7 @@ dcModule('SalesView', function () {
 
   // ================= ISI OTOMATIS DENGAN AI (khusus Owner) =================
   function openAi() {
-    $('slAiText').value = ''; $('slAiImg').value = ''; $('slAiMsg').textContent = '';
+    $('slAiText').value = ''; $('slAiImg').value = ''; aiShow(null); $('slAiMsg').textContent = '';
     $('btnSlAiGo').disabled = aiOn === false;
     if (aiOn === false) $('slAiMsg').textContent = 'Asisten AI belum aktif. Owner perlu mengisi GEMINI_KEY di Apps Script (Project Settings → Script Properties), lalu deploy versi baru.';
     show('v-ai');
@@ -766,6 +770,29 @@ dcModule('SalesView', function () {
     if (!$('v-ordnew').classList.contains('hidden')) openAi();
   };
   $('btnSlAiBack').onclick = function () { show('v-ordnew'); };
+  var aiPicked = null;   // gambar hasil Ctrl+V / seret-lepas
+  function aiShow(f) {
+    aiPicked = f || null;
+    var pv = $('slAiPrev');
+    if (f) { $('slAiPrevImg').src = URL.createObjectURL(f); pv.classList.remove('hidden'); } else { $('slAiPrevImg').removeAttribute('src'); pv.classList.add('hidden'); }
+  }
+  $('btnSlAiClr').onclick = function () { aiShow(null); $('slAiImg').value = ''; };
+  $('slAiImg').onchange = function () { aiShow(this.files[0] || null); };
+  function imgFrom(dt) {
+    var items = (dt && dt.items) || [];
+    for (var i = 0; i < items.length; i++) if (items[i].kind === 'file' && /^image\//.test(items[i].type)) return items[i].getAsFile();
+    var fl = (dt && dt.files) || [];
+    for (var j = 0; j < fl.length; j++) if (/^image\//.test(fl[j].type)) return fl[j];
+    return null;
+  }
+  document.addEventListener('paste', function (e) {
+    if ($('v-ai').classList.contains('hidden')) return;
+    var f = imgFrom(e.clipboardData);
+    if (!f) return;                       // teks biasa tetap masuk ke kolom seperti biasa
+    e.preventDefault(); aiShow(f); $('slAiMsg').textContent = '';
+  });
+  $('v-ai').addEventListener('dragover', function (e) { e.preventDefault(); });
+  $('v-ai').addEventListener('drop', function (e) { var f = imgFrom(e.dataTransfer); if (f) { e.preventDefault(); aiShow(f); } });
   function readImg(file) {
     return new Promise(function (resolve, reject) {
       if (!file) { resolve(null); return; }
@@ -788,7 +815,7 @@ dcModule('SalesView', function () {
   $('btnSlAiGo').onclick = async function () {
     var b = this; $('slAiMsg').textContent = '';
     var img = null;
-    try { img = await readImg($('slAiImg').files[0]); } catch (e) { $('slAiMsg').textContent = e.message; return; }
+    try { img = await readImg(aiPicked || $('slAiImg').files[0]); } catch (e) { $('slAiMsg').textContent = e.message; return; }
     if (!$('slAiText').value.trim() && !img) { $('slAiMsg').textContent = 'Tempel teks chat atau lampirkan gambar dulu.'; return; }
     busy(b, true, 'Membaca...');
     var r = await call('ai.parse', { text: $('slAiText').value, img: img || '', mime: 'image/jpeg' });
