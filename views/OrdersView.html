@@ -56,6 +56,8 @@
   .t-qty { color:#0b7285; font-weight:700; background:#DDF4F7; padding:1px 8px; border-radius:99px; font-size:12px; }
   .t-bag { color:#8a5a00; font-weight:700; background:#FFF1C9; padding:1px 8px; border-radius:99px; font-size:12px; }
   .t-date { color:#3f5f8f; font-weight:600; }
+  .fin-big { width:100%; background:#1f8a4c; color:#fff; border:0; border-radius:14px; padding:14px; font-weight:800; font-size:16px; box-shadow:0 3px 10px rgba(31,138,76,.3); }
+  .fin-big:disabled { opacity:.6; }
   .tcust { font-weight:700; color:#2b2150; margin-top:2px; }
   .t-note { color:#7a4b9a; background:#F3E8FB; padding:2px 8px; border-radius:8px; display:inline-block; }
   .t-pickup { color:#b4541a; font-weight:700; }
@@ -482,9 +484,15 @@ dcModule('OrdersView', function () {
     var v = await modalAsk({ title: 'Tandai Selesai?', text: 'Pesanan ' + o.order_code + ' (' + o.customer_name + ') ditandai Selesai. Pastikan barang sudah diterima pelanggan.',
       buttons: [{ label: 'Ya, Selesai', value: 'ok' }], cancel: 'Batal' });
     if (v !== 'ok') return;
+    var y = window.scrollY || window.pageYOffset || 0;
     var r = await call('orders.setStatus', { order_id: o.order_id, status: 'Selesai' });
     if (!r.ok) { handleErr(r, 'odMsg'); return; }
-    DC.openOrders('Pesanan ' + o.order_code + ' ditandai Selesai.');
+    // Posisi gulir dipertahankan: daftar diperbarui di tempat, tanpa lompat ke atas.
+    DC.dropHomeCache();
+    DC.toast('Pesanan ' + o.order_code + ' ditandai Selesai.');
+    o.status = 'Selesai'; renderList(); window.scrollTo(0, y);
+    var p = DC.openOrders('', true); window.scrollTo(0, y);
+    await p; window.scrollTo(0, y);
   }
 
   function matchPm(o) {
@@ -1056,6 +1064,9 @@ dcModule('OrdersView', function () {
       else if (paid && DC.mountReceipt) { var rbox = mk('div'); box.appendChild(rbox); DC.mountReceipt(rbox, d); }
     }
 
+    var fbPay = paid ? finishButton(d) : null;
+    if (fbPay) { fbPay.style.marginTop = '14px'; box.appendChild(fbPay); }
+
     // kontrol penuh Owner
     if (DC.isOwner() && !d.deleted) {
       box.appendChild(mk('h3', 'sec', 'Kontrol Owner'));
@@ -1093,6 +1104,26 @@ dcModule('OrdersView', function () {
   };
 
   // ================= STATUS PESANAN =================
+  // Tombol Selesai di popup detail. Muncul hanya bila server mengizinkan (sudah ditimbang dan lunas).
+  function finishButton(d) {
+    var o = d.order;
+    if (!DC.isEditor() || d.deleted || o.status === 'Selesai' || o.status === 'Dibatalkan' || (d.next_statuses || []).indexOf('Selesai') < 0) return null;
+    var fb = mk('button', 'fin-big', '✅ Tandai Selesai'); fb.type = 'button';
+    var armed = false, timer = null;
+    fb.onclick = async function () {
+      if (!armed) {
+        armed = true; fb.textContent = 'Klik lagi untuk konfirmasi: barang sudah diterima pelanggan';
+        timer = setTimeout(function () { armed = false; fb.textContent = '✅ Tandai Selesai'; }, 5000);
+        return;
+      }
+      clearTimeout(timer); busy(fb, true, 'Memproses...');
+      var r = await call('orders.setStatus', { order_id: o.order_id, status: 'Selesai' });
+      if (!r.ok) { busy(fb, false, '✅ Tandai Selesai'); armed = false; handleErr(r, 'odDMsg'); return; }
+      DC.showDetail(r.data, 'Pesanan ' + o.order_code + ' ditandai Selesai.');
+    };
+    return fb;
+  }
+
   function statusSection(box, d, paid) {
     var o = d.order;
     if (o.status === 'Dibatalkan') return;
@@ -1101,6 +1132,7 @@ dcModule('OrdersView', function () {
     cur.appendChild(mk('div', 'muted', 'Saat ini'));
     cur.appendChild(mk('strong', '', o.status));
     box.appendChild(cur);
+    var fbTop = finishButton(d); if (fbTop) { fbTop.style.marginTop = '10px'; box.appendChild(fbTop); }
 
     if (d.can_receive) {
       var rv = mk('button', '', 'Terima di Outlet'); rv.type = 'button';
