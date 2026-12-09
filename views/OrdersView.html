@@ -16,7 +16,11 @@
   .sc .l { font-size:12px; color:var(--muted); }
   .sc .v { font-size:19px; font-weight:700; color:var(--brand); margin-top:2px; }
   .sc .s { font-size:12px; color:var(--muted); margin-top:2px; }
-  .fgrid { display:grid; grid-template-columns:1fr 160px; gap:8px; }
+  .fgrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(250px,auto); gap:8px; }
+  .fgrid select { text-overflow:clip; }
+  @media (max-width:640px) { .fgrid { grid-template-columns:1fr; } }
+  .ohead { display:flex; justify-content:space-between; align-items:center; gap:10px; padding-bottom:9px; margin-bottom:10px; border-bottom:1px solid #e6e1f1; }
+  .ohead .ocode { flex:1; min-width:0; } .ohead .oprice { white-space:nowrap; color:var(--brand); font-size:17px; }
   button.sm.dng { background:#F5DEDA; color:var(--danger); }
   .odrow { cursor:pointer; position:relative; margin-top:18px; border-left:6px solid #e3a62b; box-shadow:0 6px 18px #3b2f6322; }
   .odrow.oc-done { border-left-color:#1B7F4B; }
@@ -529,7 +533,8 @@ dcModule('OrdersView', function () {
       if (o.is_partner) row.classList.add('oc-pt');
       var top = mk('div', 'utop');
       var left = mk('div');
-      var codeEl = mk('strong', '', o.order_code + (o.partner_label ? ' · ' + o.partner_label : '')); left.appendChild(codeEl);
+      var head = mk('div', 'ohead');
+      var codeEl = mk('strong', 'ocode', o.order_code + (o.partner_label ? ' · ' + o.partner_label : '')); head.appendChild(codeEl);
       if (o.is_partner) codeEl.appendChild(mk('span', 'chip-pt', '🏢 Partner'));
       left.appendChild(mk('div', 'tcust', '👤 ' + o.customer_name));
       if (o.items_summary) {
@@ -558,8 +563,8 @@ dcModule('OrdersView', function () {
       if (o.extra_notes) left.appendChild(mk('div', 'tline t-note', '📝 ' + o.extra_notes));
       if (o.delete_reason) left.appendChild(mk('div', 'muted', 'Alasan hapus: ' + o.delete_reason));
       var right = mk('div');
-      right.appendChild(mk('strong', '', rp(o.total) + (needWeigh(o) ? '*' : '')));
-      right.appendChild(mk('div'));
+      head.appendChild(mk('strong', 'oprice', rp(o.total) + (needWeigh(o) ? '*' : '')));
+      row.appendChild(head);
       right.appendChild(DC.statusPill(o.status));
       if (o.status !== 'Dibatalkan') right.appendChild(DC.payPill(o.payment_status, o.payment_method, o.payment_split));
       else if (o.payment_status === 'lunas') right.appendChild(mk('span', 'pill', o.refund_total > 0 ? 'Refund ' + rp(o.refund_total) : 'Lunas, tanpa refund'));
