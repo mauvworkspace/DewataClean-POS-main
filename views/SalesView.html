@@ -12,6 +12,8 @@
   .sec { margin:20px 0 0; font-size:15px; color:var(--brand); }
   .hrow { border-top:1px solid var(--line); padding:10px 0; font-size:14px; }
   a.wa { color:var(--brand); font-weight:600; }
+  .errbox { background:#FBE3E0; color:#a32a1d; border:1px solid #f0b8b1; border-radius:14px; padding:10px 14px; font-weight:600; margin-top:10px; }
+  #v-ordnew .bad { border-color:#c0392b !important; box-shadow:0 0 0 3px rgba(192,57,43,.18) !important; }
 </style>
 
 <template id="tpl-sales">
@@ -116,8 +118,8 @@
         <input id="slPtRoom" type="text" maxlength="30" placeholder="Contoh: 305">
         <label for="slPtBags">Jumlah kantong</label>
         <input id="slPtBags" type="text" inputmode="numeric" placeholder="Contoh: 3">
-        <label for="slPtPrice">Harga per kg (Rp)</label>
-        <input id="slPtPrice" type="text" inputmode="numeric">
+        <label for="slPtPrice">Harga per kg (Rp) · tetap, sesuai Paket &amp; Harga</label>
+        <input id="slPtPrice" type="text" inputmode="numeric" readonly style="background:var(--brand3)">
         <label for="slPtLoc">Lokasi (opsional)</label>
         <input id="slPtLoc" type="text" maxlength="300">
         <div class="muted" id="slPtInfo" style="margin-top:6px"></div>
@@ -480,7 +482,7 @@ dcModule('SalesView', function () {
     var pp = partnerPkg(); $('slPtPrice').value = pp ? String(pp.unit_price) : '';
     $('slPtLoc').placeholder = 'Kosongkan untuk memakai lokasi The Peak Villas';
     renderKmOptions();
-    $('slNoItems').textContent = ''; rows = [];
+    kmBack(); $('slNoItems').textContent = ''; rows = [];
     addItemRow();
     renderChosen();
     setMode('customer');
@@ -561,7 +563,7 @@ dcModule('SalesView', function () {
     qty.type = 'text'; qty.setAttribute('inputmode', 'decimal'); qty.placeholder = 'Jumlah';
     qty.classList.add('hidden');
     var price = document.createElement('input');
-    price.type = 'text'; price.setAttribute('inputmode', 'numeric'); price.placeholder = 'Harga/satuan'; price.title = 'Harga satuan (bisa diubah untuk pesanan ini)';
+    price.type = 'text'; price.readOnly = true; price.classList.add('hidden');   // harga mengikuti Paket & Harga, tidak bisa diubah
     var grid = mk('div', 'three');
     price.style.gridColumn = 'span 1';
     grid.appendChild(qty); grid.appendChild(price);
@@ -569,7 +571,7 @@ dcModule('SalesView', function () {
     var row = { el: el, sel: sel, qty: qty, price: price, info: info };
     grid.appendChild(smallBtn('Hapus', function () {
       rows = rows.filter(function (r) { return r !== row; });
-      el.remove(); recalc();
+      kmBack(); el.remove(); recalc();
     }));
     sel.onchange = function () {
       var p = pkgById(sel.value);
@@ -591,10 +593,21 @@ dcModule('SalesView', function () {
     var k = orderKinds();
     return orderMode === 'customer' && $('slNoFul').value === 'pickup_delivery' && (fees.scope === 'all' ? (k.shoe || k.laundry) : k.shoe);
   }
+  // Kolom jarak/ongkir dipindah tepat di bawah item Shoe Cleaning (atau item terakhir bila tarif berlaku untuk semua layanan).
+  var kmWrapEl = $('slNoKmWrap'), kmHome = document.createComment('km-home');
+  kmWrapEl.parentNode.insertBefore(kmHome, kmWrapEl);
+  function kmBack() { if (kmHome.parentNode && kmWrapEl.parentNode !== kmHome.parentNode) kmHome.parentNode.insertBefore(kmWrapEl, kmHome.nextSibling); }
+  function kmPlace() {
+    var target = null;
+    rows.forEach(function (r) { var p = pkgById(r.sel.value); if (p && svcOf(p).code === 'shoe_cleaning') target = r; });
+    if (!target && fees.scope === 'all') rows.forEach(function (r) { if (pkgById(r.sel.value)) target = r; });
+    if (target) { if (kmWrapEl.parentNode !== target.el) target.el.appendChild(kmWrapEl); } else kmBack();
+  }
   function updateKm() {
     var k = orderKinds(), applies = kmApplies();
     $('slNoKmWrap').classList.toggle('hidden', !applies);
-    if (!applies) { $('slNoKm').value = ''; $('slNoKmNote').textContent = ''; return 0; }
+    if (!applies) { kmBack(); $('slNoKm').value = ''; $('slNoKmNote').textContent = ''; return 0; }
+    kmPlace();
     var km = Number($('slNoKm').value) || 0, fee = feeFor(km, k.shoe);
     $('slNoKmNote').textContent = 'Gratis antar-jemput sampai ' + fees.free_km + ' km. Lebih dari itu +' + rp(fees.per_km) + ' per kelipatan km.' +
       (km ? ' Jarak sampai ' + km + ' km: ' + (fee ? 'ongkir ' + rp(fee) : 'gratis') + '.' : '');
@@ -634,40 +647,51 @@ dcModule('SalesView', function () {
     $('slNoTotal').textContent = rp(Math.max(sub - disc + extra + fee, 0));
   }
 
+  // Tampilkan kesalahan dengan jelas: pesan merah di dekat tombol, kolom yang salah diberi bingkai merah dan digulir ke layar.
+  function fail(msg, el) {
+    var m = $('slNoMsg');
+    m.textContent = '⚠ ' + msg; m.classList.add('errbox');
+    [].forEach.call(document.querySelectorAll('#v-ordnew .bad'), function (x) { x.classList.remove('bad'); });
+    var t = el || m;
+    if (el) { el.classList.add('bad'); try { el.focus({ preventScroll: true }); } catch (e) {} }
+    try { t.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+    return false;
+  }
+  function clearFail() { $('slNoMsg').textContent = ''; $('slNoMsg').classList.remove('errbox'); [].forEach.call(document.querySelectorAll('#v-ordnew .bad'), function (x) { x.classList.remove('bad'); }); }
   $('btnSlNoSave').onclick = async function () {
-    var b = this; $('slNoMsg').textContent = '';
-    if (!chosen) { $('slNoMsg').textContent = 'Pilih pelanggan dulu.'; return; }
+    var b = this; clearFail();
+    if (!chosen) { fail('Pelanggan belum dipilih. Pilih atau tambah pelanggan di bagian atas form.', $('slNoSearch')); return; }
     var extra = Number(digits($('slNoExtra').value) || 0), payload;
     if (orderMode === 'partner') {
       var pp = partnerPkg();
-      if (!pp) { $('slNoMsg').textContent = 'Paket partner belum tersedia. Muat ulang halaman atau hubungi Owner.'; return; }
+      if (!pp) { fail('Paket partner belum tersedia. Muat ulang halaman atau hubungi Owner.'); return; }
       var prop = $('slPtProp').value, cfg = partnerCfg.props[prop] || {}, room = $('slPtRoom').value.trim();
       var bags = parseInt(digits($('slPtBags').value) || '0', 10);
-      if (cfg.room && !room) { $('slNoMsg').textContent = 'Isi nomor kamar dulu (untuk label kantong).'; return; }
-      if (!(bags >= 1 && bags <= 200)) { $('slNoMsg').textContent = 'Isi jumlah kantong (1 sampai 200).'; return; }
+      if (cfg.room && !room) { fail('Nomor kamar belum diisi (dipakai untuk label kantong).', $('slPtRoom')); return; }
+      if (!(bags >= 1 && bags <= 200)) { fail('Jumlah kantong belum benar. Isi angka 1 sampai 200.', $('slPtBags')); return; }
       payload = {
         customer_id: chosen.customer_id, partner: { property: prop, room: room, bags: bags },
-        items: [{ package_id: pp.package_id, unit_price: Number(digits($('slPtPrice').value) || 0) }],
+        items: [{ package_id: pp.package_id }],
         location: $('slPtLoc').value.trim(), extra_fee: extra, notes: $('slNoNotes').value
       };
     } else {
       var ful = $('slNoFul').value;
       if (ful === 'pickup_delivery') {
-        if (!$('slNoLoc').value.trim()) { $('slNoMsg').textContent = 'Isi lokasi pickup dulu (alamat atau nama hotel).'; return; }
-        if (!dtPick.get()) { $('slNoMsg').textContent = 'Isi tanggal jadwal pickup.'; return; }
-        if (kmApplies() && !$('slNoKm').value) { $('slNoMsg').textContent = 'Pilih jarak antar dulu.'; return; }
+        if (!$('slNoLoc').value.trim()) { fail('Lokasi pickup belum diisi. Tulis alamat atau nama hotel.', $('slNoLoc')); return; }
+        if (!dtPick.get()) { fail('Tanggal jadwal pickup belum diisi.'); return; }
       }
-      if (!$('slNoSrc').value) { $('slNoMsg').textContent = 'Pilih asal pelanggan dulu.'; return; }
+      if (!$('slNoSrc').value) { fail('Asal pelanggan belum dipilih.', $('slNoSrc')); return; }
       var items = [];
       for (var i = 0; i < rows.length; i++) {
         var r = rows[i];
-        if (!r.sel.value) { if (r.qty.value.trim()) { $('slNoMsg').textContent = 'Ada item yang paketnya belum dipilih.'; return; } continue; }
+        if (!r.sel.value) { if (r.qty.value.trim()) { fail('Item ke-' + (i + 1) + ': paket belum dipilih (jumlah sudah terisi).', r.sel); return; } if (rows.length === 1) { fail('Belum ada item. Pilih paket di bagian Item.', r.sel); return; } continue; }
         var isKg = unitOf(pkgById(r.sel.value).service_id) === 'kg';
-        if (!isKg && !parseQty(r.qty.value)) { $('slNoMsg').textContent = 'Isi jumlah dengan angka lebih dari 0.'; return; }
+        if (!isKg && !parseQty(r.qty.value)) { var pn = pkgById(r.sel.value); fail('Item ke-' + (i + 1) + ' (' + pn.name + '): jumlah ' + unitOf(pn.service_id) + ' belum diisi. Isi angka lebih dari 0, misalnya 1.', r.qty); return; }
         var ps = digits(r.price.value);
-        items.push({ package_id: r.sel.value, quantity: isKg ? undefined : parseQty(r.qty.value), unit_price: ps === '' ? undefined : Number(ps) });
+        items.push({ package_id: r.sel.value, quantity: isKg ? undefined : parseQty(r.qty.value) });
       }
-      if (!items.length) { $('slNoMsg').textContent = 'Tambahkan minimal satu item.'; return; }
+      if (!items.length) { fail('Belum ada item. Pilih paket di bagian Item.'); return; }
+      if (ful === 'pickup_delivery' && kmApplies() && !$('slNoKm').value) { fail('Jarak antar-jemput belum dipilih (di bawah item Shoe Cleaning).', $('slNoKm')); return; }
       var pickup = ful === 'pickup_delivery' ? toWita(dtPick.get()) : '', delivery = ful === 'pickup_delivery' && dtDel.get() ? toWita(dtDel.get()) : '';
       payload = {
         customer_id: chosen.customer_id, fulfillment: ful, items: items, extra_fee: extra, notes: $('slNoNotes').value,
@@ -680,7 +704,7 @@ dcModule('SalesView', function () {
     busy(b, true, 'Menyimpan...');
     var res = await call('orders.create', payload);
     busy(b, false, 'Simpan pesanan');
-    if (!res.ok) { handleErr(res, 'slNoMsg'); return; }
+    if (!res.ok) { handleErr(res, 'slNoMsg'); if (res.error && res.error.code !== 'AUTH') fail(res.error.message); return; }
     DC.showDetail(res.data, 'Pesanan berhasil dibuat.');
   };
 
@@ -725,7 +749,7 @@ dcModule('SalesView', function () {
     if (d.note) $('slNoNotes').value = d.note;
     if (d.source) $('slNoSrc').value = d.source;
     if (d.items && d.items.length) {
-      $('slNoItems').textContent = ''; rows = [];
+      kmBack(); $('slNoItems').textContent = ''; rows = [];
       d.items.forEach(function (it) {
         addItemRow(); var row = rows[rows.length - 1];
         row.sel.value = it.package_id; row.sel.onchange();
