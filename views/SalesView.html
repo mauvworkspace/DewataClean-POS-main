@@ -1,4 +1,6 @@
 <style>
+  #btnSlNoAi:disabled { opacity:.55; cursor:not-allowed; }
+
   .aiprev { margin:8px 0; } .aiprev img { max-width:100%; max-height:260px; border-radius:12px; border:1px solid var(--line,#ddd); display:block; margin-bottom:6px; }
 
   .clk { cursor:pointer; }
@@ -231,7 +233,7 @@ dcModule('SalesView', function () {
 
   var cust = [], pk = { services: [], packages: [] }, chosen = null, rows = [];
   var custForm = { mode: 'create', id: null, fromOrder: false };
-  var custShowDeleted = false, custCacheDel = false, aiOn = null;
+  var custShowDeleted = false, custCacheDel = false, aiOn = null, aiDone = false;
   var fees = { free_km: 1, per_km: 5000, scope: 'shoe' };
 
   function isEditor() { return DC.isEditor(); }
@@ -511,7 +513,7 @@ dcModule('SalesView', function () {
     if (!r.ok) { handleErr(r, 'slNoMsg'); return; }
     pk = r.data.packages; cust = r.data.customers; fees = r.data.fees; sources = r.data.sources; partnerCfg = r.data.partner;
     $('slNoBody').classList.remove('hidden');
-    aiOn = !!r.data.ai;
+    aiOn = !!r.data.ai; aiDone = false; aiLock(); $('slAiText').value = ''; $('slAiImg').value = ''; aiShow(null);
     $('btnSlNoAi').classList.toggle('hidden', !r.data.ai);
     chosen = preset || null;
     $('slNoSearch').value = '';
@@ -755,8 +757,14 @@ dcModule('SalesView', function () {
   };
 
   // ================= ISI OTOMATIS DENGAN AI (khusus Owner) =================
+  var AI_USED = 'AI sudah dipakai untuk form ini, jadi tidak dibuka lagi supaya tidak boros token. Periksa dan ubah form secara manual, atau buat pesanan baru untuk memakai AI lagi.';
+  function aiLock() {
+    var b = $('btnSlNoAi'); b.disabled = aiDone;
+    b.textContent = aiDone ? '✨ Form sudah diisi AI' : '✨ Isi dengan AI';
+  }
   function openAi() {
-    $('slAiText').value = ''; $('slAiImg').value = ''; aiShow(null); $('slAiMsg').textContent = '';
+    if (aiDone) { $('slNoMsg').textContent = AI_USED; return; }
+    $('slAiMsg').textContent = '';   // teks dan gambar yang sudah ditempel tetap ada kalau dialog dibuka lagi
     $('btnSlAiGo').disabled = aiOn === false;
     if (aiOn === false) $('slAiMsg').textContent = 'Asisten AI belum aktif. Owner perlu mengisi GEMINI_KEY di Apps Script (Project Settings → Script Properties), lalu deploy versi baru.';
     show('v-ai');
@@ -765,7 +773,7 @@ dcModule('SalesView', function () {
   // Ikon ✨ mengambang (khusus Owner): dari halaman mana pun, buka form pesanan lalu dialog AI.
   window.DC_AI = async function () {
     if (!DC.isOwner()) return;
-    if (!$('v-ordnew').classList.contains('hidden') && aiOn !== null) { openAi(); return; }
+    if (!$('v-ordnew').classList.contains('hidden') && aiOn !== null) { if (aiDone) { $('slNoMsg').textContent = AI_USED; window.scrollTo(0, 0); } else openAi(); return; }
     await DC.openNewOrder(null);
     if (!$('v-ordnew').classList.contains('hidden')) openAi();
   };
@@ -822,6 +830,7 @@ dcModule('SalesView', function () {
     busy(b, false, 'Baca dengan AI');
     if (!r.ok) { handleErr(r, 'slAiMsg'); return; }
     var d = r.data;
+    aiDone = true; aiLock(); $('slAiText').value = ''; $('slAiImg').value = ''; aiShow(null);
     if (d.phone) {
       var pd = digits(d.phone), hit = cust.filter(function (c) { return c.whatsapp && pd && (c.whatsapp === pd || c.whatsapp.slice(-9) === pd.slice(-9)); })[0];
       if (hit) { chosen = hit; renderChosen(); }
