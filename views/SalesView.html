@@ -260,7 +260,7 @@ dcModule('SalesView', function () {
   var cust = [], pk = { services: [], packages: [] }, chosen = null, rows = [], partnerCust = null;
   var custForm = { mode: 'create', id: null, fromOrder: false };
   var custShowDeleted = false, custCacheDel = false, aiOn = null, aiDone = false;
-  var fees = { free_km: 1, per_km: 5000, scope: 'shoe' };
+  var fees = { free_km: 1, per_km: 10000, scope: 'shoe' };
 
   function isEditor() { return DC.isEditor(); }
   function pkgById(id) { return pk.packages.filter(function (p) { return p.package_id === id; })[0]; }
