@@ -96,6 +96,11 @@
   .splitbox { border:1px solid var(--line); border-radius:12px; padding:10px; margin-top:8px; }
   .splitbox label { margin-top:6px; }
   .logrow { border-top:1px solid var(--line); padding:10px 0; font-size:14px; }
+  .logrow .lgl { margin-top:3px; line-height:1.45; }
+  .logrow .lgl.first { font-weight:600; color:#2b2150; }
+  .logrow .lgl.more { color:#4b4470; font-size:13px; padding-left:12px; position:relative; }
+  .logrow .lgl.more::before { content:'•'; position:absolute; left:2px; color:var(--brand); }
+  .logrow button.undo { margin-top:8px; padding:7px 14px; font-size:13px; background:#1E8E3E; color:#fff; border:0; border-radius:10px; font-weight:700; }
   .dlr { display:grid; grid-template-columns:110px 1fr; gap:8px; }
 </style>
 
@@ -752,8 +757,22 @@ dcModule('OrdersView', function () {
     rows.forEach(function (x) {
       var r = mk('div', 'logrow');
       r.appendChild(mk('strong', '', x.label));
-      r.appendChild(mk('div', 'muted', fdate(x.when) + ' · ' + x.by_name));
-      if (x.detail) r.appendChild(mk('div', '', x.detail));
+      r.appendChild(mk('div', 'muted', (x.when ? fdate(x.when) : '-') + ' · ' + x.by_name));
+      (x.lines || (x.detail ? [x.detail] : [])).forEach(function (t, ix) { r.appendChild(mk('div', 'lgl ' + (ix ? 'more' : 'first'), t)); });
+      if (x.undo) {
+        var ub = mk('button', 'undo', '↩ Pulihkan ' + (x.undo.kind === 'order' ? 'nota ' : 'pelanggan ') + x.undo.name); ub.type = 'button';
+        ub.onclick = async function () {
+          var v = await modalAsk({ title: 'Pulihkan?', text: (x.undo.kind === 'order' ? 'Nota ' : 'Pelanggan ') + x.undo.name + ' dikembalikan ke daftar aktif.', buttons: [{ label: 'Ya, pulihkan', value: 'ok' }], cancel: 'Batal' });
+          if (v !== 'ok') return;
+          busy(ub, true, 'Memulihkan...');
+          var rr = x.undo.kind === 'order' ? await call('orders.restore', { order_id: x.undo.id }) : await call('customers.restore', { customer_id: x.undo.id });
+          if (!rr.ok) { busy(ub, false, '↩ Pulihkan ' + x.undo.name); DC.toast(rr.error.message); return; }
+          DC.toast((x.undo.kind === 'order' ? 'Nota ' : 'Pelanggan ') + x.undo.name + ' dipulihkan.');
+          DC.dropHomeCache();
+          var lr = await call('logs.list', {}); if (lr.ok) { logRows = lr.data.log || []; renderLog(); }
+        };
+        r.appendChild(ub);
+      }
       box.appendChild(r);
     });
   }
