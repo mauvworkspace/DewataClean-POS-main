@@ -260,6 +260,10 @@ dcModule('OrdersView', function () {
   }
 
   // ================= DAFTAR + RINGKASAN =================
+  // Pickup & Delivery yang barangnya belum diterima di outlet: belum ada yang perlu ditimbang.
+  var PRE_ST = ['Pesanan Baru', 'Menunggu Pickup', 'Sudah Dijemput'];
+  function waitRecv(o) { return o.fulfillment === 'pickup_delivery' && !(o.received || o.outlet_received_at) && PRE_ST.indexOf(o.status) >= 0; }
+  function needWeigh(o) { return !o.weighed && o.status !== 'Dibatalkan' && !waitRecv(o); }
   function buildFilter() {
     if (filterRole === state.user.role) return;
     filterRole = state.user.role;
@@ -272,6 +276,17 @@ dcModule('OrdersView', function () {
     filter = 'all'; sel.value = 'all';
   }
 
+  function homeQuery() {
+    var q = { deleted: filter === 'deleted' };
+    if (DC.isOwner()) { if (rng.mode === 'all') q.all = true; else if (rng.mode === 'range') { q.from = rng.from; q.to = rng.to; } }
+    else if (rng.mode === 'range' && rng.from) q.date = rng.from;
+    return q;
+  }
+  // Setelah pesanan dibuat/diubah, segarkan daftar diam-diam selagi popup masih terbuka, supaya saat ditutup daftarnya sudah terbaru.
+  DC.refreshHome = function () {
+    var q = homeQuery(), key = JSON.stringify(q), uid = state.user && state.user.user_id;
+    return call('orders.home', q, { quiet: true }).then(function (r) { if (r && r.ok) homeCache[key] = { data: r.data, uid: uid }; });
+  };
   var homeCache = {};   // hasil terakhir per kueri: tampil seketika, lalu disegarkan diam-diam
   DC.openOrders = async function (msg, quiet) {
     buildFilter();
@@ -279,9 +294,7 @@ dcModule('OrdersView', function () {
     $('btnOdNew').classList.toggle('hidden', !DC.isEditor());
     $('odExportBox').classList.toggle('hidden', !DC.isOwner());
     $('odOwnerTools').classList.toggle('hidden', !DC.isOwner());
-    var q = { deleted: filter === 'deleted' };
-    if (DC.isOwner()) { if (rng.mode === 'all') q.all = true; else if (rng.mode === 'range') { q.from = rng.from; q.to = rng.to; } }
-    else if (rng.mode === 'range' && rng.from) q.date = rng.from;
+    var q = homeQuery();
     var key = JSON.stringify(q), hit = homeCache[key] && homeCache[key].uid === (state.user && state.user.user_id) ? homeCache[key].data : null;
     function apply(d, keepPage) {
       list = d.orders; reqs = d.requests || []; alerts = d.alerts || [];
@@ -461,7 +474,7 @@ dcModule('OrdersView', function () {
     var rows = list.filter(function (o) {
       var cancelled = o.status === 'Dibatalkan', done = o.status === 'Selesai';
       if (filter === 'active' && (cancelled || done)) return false;
-      if (filter === 'unweighed' && (cancelled || o.weighed)) return false;
+      if (filter === 'unweighed' && !needWeigh(o)) return false;
       if (filter === 'unpaid' && (cancelled || o.payment_status === 'lunas')) return false;
       if (filter === 'paid' && (cancelled || o.payment_status !== 'lunas')) return false;
       if (filter === 'done' && !done) return false;
@@ -516,12 +529,12 @@ dcModule('OrdersView', function () {
       var ri = readyInfo(o);
       row.classList.add(o.status === 'Selesai' ? 'oc-done' : o.status === 'Dibatalkan' ? 'oc-canc' : ri && ri.cls === 'late' ? 'oc-late' : ri && ri.cls === 'soon' ? 'oc-soon' : 'oc-wait');
       if (ri) left.appendChild(ri.cls === 'late' ? mk('div', 'rdy late', '⚠ ' + ri.txt) : mk('div', 'rdy ' + ri.cls, ri.txt));
-      if (!o.weighed && o.status !== 'Dibatalkan') left.appendChild(mk('span', 'chipw', 'BELUM DITIMBANG'));
+      if (needWeigh(o)) left.appendChild(mk('span', 'chipw', 'BELUM DITIMBANG'));
       if (o.pending_kind) left.appendChild(mk('div', 'muted', '⏳ Menunggu izin Owner (' + (o.pending_kind === 'weigh' ? 'timbangan' : 'metode bayar') + ')'));
       if (o.extra_notes) left.appendChild(mk('div', 'tline t-note', '📝 ' + o.extra_notes));
       if (o.delete_reason) left.appendChild(mk('div', 'muted', 'Alasan hapus: ' + o.delete_reason));
       var right = mk('div');
-      right.appendChild(mk('strong', '', rp(o.total) + (!o.weighed && o.status !== 'Dibatalkan' ? '*' : '')));
+      right.appendChild(mk('strong', '', rp(o.total) + (needWeigh(o) ? '*' : '')));
       right.appendChild(mk('div'));
       right.appendChild(DC.statusPill(o.status));
       if (o.status !== 'Dibatalkan') right.appendChild(DC.payPill(o.payment_status, o.payment_method, o.payment_split));
@@ -545,7 +558,7 @@ dcModule('OrdersView', function () {
       nxt.onclick = function () { page++; renderList(); window.scrollTo(0, 0); };
       pg.appendChild(prev); pg.appendChild(mk('span', 'muted', 'Hal ' + (page + 1) + ' / ' + pages + ' · ' + rows.length + ' pesanan')); pg.appendChild(nxt);
     } else pg.classList.add('hidden');
-    if (list.some(function (o) { return !o.weighed && o.status !== 'Dibatalkan'; })) box.appendChild(mk('p', 'muted', '* Harga sementara. Total final setelah ditimbang.'));
+    if (list.some(needWeigh)) box.appendChild(mk('p', 'muted', '* Harga sementara. Total final setelah ditimbang.'));
     deadlineAlert();
   }
   $('odSearch').oninput = function () { page = 0; renderList(); };
@@ -755,6 +768,7 @@ dcModule('OrdersView', function () {
   DC.dropDetailCache = function () { detCache = {}; homeCache = {}; };
 
   DC.showDetail = function (d, msg) {
+    if (msg) DC.refreshHome();
     cur = d; detOpenId = d.order.order_id; DC.currentCode = d.order.order_code; detCache[d.order.order_id] = { t: Date.now(), data: d };
     var o = d.order, p = d.payment, box = $('odDBody'); box.textContent = '';
     var paid = !!p && p.status === 'lunas';
@@ -776,12 +790,14 @@ dcModule('OrdersView', function () {
       box.appendChild(mk('div', 'banner', cb));
     }
 
-    if (!d.deleted && !cancelled && !o.weighed) {
+    if (!d.deleted && !cancelled && !o.weighed && !waitRecv(o)) {
       var ub = mk('div', 'alertb');
       ub.appendChild(mk('strong', '', 'BELUM DITIMBANG'));
       ub.appendChild(mk('div', '', 'Harga di bawah masih sementara. Pesanan harus ditimbang dulu sebelum bisa dilunasi atau diselesaikan.'));
       if (DC.isEditor()) { var tb = mk('button', 'sm cta', 'Timbang sekarang'); tb.type = 'button'; tb.onclick = function () { openWeigh(d); }; ub.appendChild(tb); }
       box.appendChild(ub);
+    } else if (!d.deleted && !cancelled && !o.weighed && waitRecv(o)) {
+      box.appendChild(mk('div', 'muted', 'Penimbangan tersedia setelah barang diterima di outlet (klik "Terima di Outlet").'));
     }
     if (d.pending_request) {
       var pr = mk('div', 'info', '⏳ Ada permintaan ' + (d.pending_request.kind === 'weigh' ? 'ubah timbangan' : 'ubah metode bayar') + ' yang menunggu izin Owner.');
@@ -867,7 +883,7 @@ dcModule('OrdersView', function () {
     if (o.weighed) box.appendChild(mk('div', 'muted', 'Ditimbang ' + fdate(o.weighed_at) + (d.weighed_by_name ? ' oleh ' + d.weighed_by_name : '') + '.'));
 
     // tombol timbang / ubah
-    if (!d.deleted && !cancelled && DC.isEditor()) {
+    if (!d.deleted && !cancelled && DC.isEditor() && !waitRecv(o)) {
       var needApproval = !DC.isOwner() && (o.weighed || paid);
       var wb = mk('button', o.weighed ? 'ghost' : '', !o.weighed ? 'Timbang' : needApproval ? 'Minta Ubah Timbangan (izin Owner)' : 'Ubah Timbangan');
       wb.type = 'button'; wb.onclick = function () { openWeigh(d); };
