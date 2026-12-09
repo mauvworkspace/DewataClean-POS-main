@@ -48,6 +48,11 @@
   @keyframes odp { 50% { opacity:.45; } }
   button.fin { background:#1E8E3E; color:#fff; margin-top:6px; padding:8px 14px; font-size:14px; }
   button.fin.lunasi { background:#E8890C; }
+  .recvbar { margin-top:12px; padding-top:12px; border-top:1px solid var(--line); }
+  .recvbar button { width:100%; background:var(--brand2); color:#fff; border:0; border-radius:12px; padding:12px; font-weight:800; font-size:15px; }
+  .recvbar button.arm { background:#E8890C; }
+  .recvbar button:disabled { opacity:.6; }
+  .recvnote { display:inline-block; margin-top:6px; background:#FFF1C9; color:#8a5a00; font-weight:700; font-size:12px; padding:3px 10px; border-radius:99px; }
   .rcimg { max-width:100%; border-radius:8px; border:1px solid var(--line); }
 
   .rdy.soon { color:#C77700; }
@@ -521,6 +526,21 @@ dcModule('OrdersView', function () {
     }, 60000);
   }
 
+  // Terima di Outlet langsung dari kartu: kartu diperbarui di tempat, posisi gulir tetap.
+  async function quickReceive(o, btn) {
+    busy(btn, true, 'Memproses...');
+    var y = window.scrollY || window.pageYOffset || 0;
+    var r = await call('orders.receive', { order_id: o.order_id });
+    if (!r.ok) { busy(btn, false, '📥 Terima di Outlet'); handleErr(r, 'odMsg'); DC.toast(r.error.message); return; }
+    var n = r.data.order || {};
+    o.received = true; o.outlet_received_at = n.outlet_received_at || new Date().toISOString();
+    if (n.status) o.status = n.status;
+    o.ready_at = n.est_completion_at || n.current_delivery_at || o.ready_at;
+    DC.toast('Barang ' + o.order_code + ' diterima di outlet. Sekarang bisa ditimbang.');
+    renderList(); window.scrollTo(0, y);
+    DC.dropHomeCache(); DC.refreshHome();
+  }
+
   async function quickFinish(o) {
     var v = await modalAsk({ title: 'Tandai Selesai?', text: 'Pesanan ' + o.order_code + ' (' + o.customer_name + ') ditandai Selesai. Pastikan barang sudah diterima pelanggan.',
       buttons: [{ label: 'Ya, Selesai', value: 'ok' }], cancel: 'Batal' });
@@ -605,7 +625,7 @@ dcModule('OrdersView', function () {
       }
       if (o.location) { var ll = mk('div', 'tline'); ll.appendChild(DC.locNode(o.location, o.map_link)); left.appendChild(ll); }
       var dl = mk('div', 'tline');
-      dl.appendChild(mk('span', 't-date', '📅 ' + fdate(o.created_at)));
+      dl.appendChild(mk('span', 't-date', '📅 Dibuat ' + fdate(o.created_at)));
       dl.appendChild(document.createTextNode(' '));
       dl.appendChild(mk('span', 'tag ' + (o.fulfillment === 'pickup_delivery' ? 'tag-pu' : 'tag-do'), DC.FUL[o.fulfillment] || o.fulfillment));
       left.appendChild(dl);
@@ -614,6 +634,8 @@ dcModule('OrdersView', function () {
       row.classList.add(o.status === 'Selesai' ? 'oc-done' : o.status === 'Dibatalkan' ? 'oc-canc' : ri && ri.cls === 'late' ? 'oc-late' : ri && ri.cls === 'soon' ? 'oc-soon' : 'oc-wait');
       if (ri) left.appendChild(ri.cls === 'late' ? mk('div', 'rdy late', '⚠ ' + ri.txt) : mk('div', 'rdy ' + ri.cls, ri.txt));
       if (needWeigh(o)) left.appendChild(mk('span', 'chipw', 'BELUM DITIMBANG'));
+      var canRecv = DC.isEditor() && waitRecv(o) && o.status !== 'Dibatalkan' && filter !== 'deleted';
+      if (canRecv) left.appendChild(mk('span', 'recvnote', '⏳ Menunggu barang diterima di outlet'));
       if (o.pending_kind) left.appendChild(mk('div', 'muted', '⏳ Menunggu izin Owner (' + (o.pending_kind === 'weigh' ? 'timbangan' : 'metode bayar') + ')'));
       if (o.extra_notes) left.appendChild(mk('div', 'tline t-note', '📝 ' + o.extra_notes));
       if (o.delete_reason) left.appendChild(mk('div', 'muted', 'Alasan hapus: ' + o.delete_reason));
@@ -630,6 +652,20 @@ dcModule('OrdersView', function () {
         var fb = mk('button', paidOk ? 'fin' : 'fin lunasi', paidOk ? 'Selesai' : 'Lunasi'); fb.type = 'button';
         fb.onclick = function (ev) { ev.stopPropagation(); if (paidOk) quickFinish(o); else DC.openDetail(o.order_id); };
         right.appendChild(fb);
+      }
+      if (canRecv) {
+        var rb = mk('div', 'recvbar'), rbtn = mk('button', '', '📥 Terima di Outlet'); rbtn.type = 'button';
+        var armed = false, tm = null;
+        rbtn.onclick = function (ev) {
+          ev.stopPropagation();
+          if (!armed) {
+            armed = true; rbtn.className = 'arm'; rbtn.textContent = 'Klik lagi untuk konfirmasi: barang sudah diterima';
+            tm = setTimeout(function () { armed = false; rbtn.className = ''; rbtn.textContent = '📥 Terima di Outlet'; }, 5000);
+            return;
+          }
+          clearTimeout(tm); quickReceive(o, rbtn);
+        };
+        rb.appendChild(rbtn); row.appendChild(rb);
       }
       row.onclick = function () { DC.openDetail(o.order_id); };
       row.onmouseenter = function () { prefetchDetail(o.order_id); }; row.ontouchstart = function () { prefetchDetail(o.order_id); };
